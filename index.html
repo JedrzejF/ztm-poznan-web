@@ -6,7 +6,7 @@
 <title>Korki i opóźnienia</title>
 <meta name="description" content="Które odcinki komunikacji miejskiej w Poznaniu wydłużają się o danej porze dnia — pomiar z GTFS-RT.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styl.css?v=f6d4a2f0c6">
+<link rel="stylesheet" href="styl.css?v=2166fc6815">
 </head>
 <body>
 <header>
@@ -48,7 +48,8 @@
   <div id="mapa" role="region" aria-label="Mapa odcinków"></div>
   <aside id="panel">
     <h2 id="panel-tytul">Kliknij odcinek na mapie albo wiersz tabeli</h2>
-    <p id="panel-szczegoly"></p>
+    <p id="panel-wniosek"></p>
+    <details id="panel-wiecej"><summary>Liczby i przedziały</summary><p id="panel-szczegoly"></p></details>
     <svg id="profil" viewBox="0 0 320 160" role="img" aria-label="Profil dobowy odcinka"></svg>
     <p id="panel-opis" class="drobny"></p>
   </aside>
@@ -64,7 +65,10 @@
 
 <section class="tabela" id="kalibracja">
   <h2>Kalibracja rozkładu — pary przystanków</h2>
-  <p class="drobny">Mediana różnicy między zmierzonym a rozkładowym czasem przejazdu pary przystanków, osobno dla tramwajów i autobusów, ze wszystkich godzin dni roboczych. <b>Za krótki</b>: pojazdy zwykle nie mieszczą się w czasie z rozkładu. <b>Za długi</b>: rozkład daje więcej czasu, niż pojazdy potrzebują. Percentyl: w ilu procentach przejazdów pojazd zmieścił się w czasie z rozkładu. Istotne: odchylenie potwierdzone testem znaków z korektą Benjaminiego-Hochberga. Odcinki przy postoju wyrównawczym zapisanym w rozkładzie są pominięte. Czas odcinka obejmuje jednak postój na przystanku początkowym, więc odcinek od pętli, na której pojazdy czekają na odjazd bez zapisu w rozkładzie, może wypaść „za krótki” z powodu czekania, nie jazdy. Filtr pojazdów u góry strony działa też tutaj; kliknięcie wiersza pokazuje odcinek na mapie.</p>
+  <p id="k-wniosek" class="wniosek"></p>
+  <details>
+  <summary>Ranking par</summary>
+  <p class="drobny">Wszystkie godziny i linie razem (tryb „rozkład” na mapie: osobno linia i pasmo dnia). Różnica: mediana pomiar − rozkład; percentyl: ile przejazdów zmieściło się w rozkładzie; istotne: test znaków z korektą Benjaminiego-Hochberga. Odcinek od pętli może wypaść „za krótki” przez czekanie na odjazd.</p>
   <div class="filtry">
     <label>Rozkład <select id="k-kierunek"><option value="krotki">za krótki</option><option value="dlugi">za długi</option></select></label>
     <label>Pary <select id="k-istotne"><option value="1">tylko z istotnym odchyleniem</option><option value="0">wszystkie</option></select></label>
@@ -73,6 +77,7 @@
     <thead><tr><th>Odcinek</th><th>Pojazd</th><th class="l">Rozkład</th><th class="l">Pomiar</th><th class="l">Różnica ± błąd</th><th class="l">Percentyl</th><th class="l">Przejazdów</th></tr></thead>
     <tbody id="k-tab"></tbody>
   </table>
+  </details>
 </section>
 
 <section class="tabela" id="schody">
@@ -115,7 +120,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-polylineoffset@1.1.1/leaflet.polylineoffset.js"></script>
-<script src="logika.js?v=afbc89198e"></script>
-<script src="mapa.js?v=8648577ff8"></script>
+<script src="logika.js?v=e421c021c7"></script>
+<script src="mapa.js?v=58f7781355"></script>
 </body>
 </html>

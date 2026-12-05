@@ -201,7 +201,9 @@
   var TYPY = { "0": "tramwaj", "3": "autobus" };
 
   function nazwa(odc, przystanki) {
-    return (przystanki[odc.a] || odc.a) + " → " + (przystanki[odc.b] || odc.b);
+    var a = przystanki[odc.a] || odc.a, b = przystanki[odc.b] || odc.b;
+    // dwa slupki tego samego wezla ("Rondo Rataje -> Rondo Rataje")
+    return a === b ? a + " (wewnątrz węzła)" : a + " → " + b;
   }
 
   var W_GRANICACH = "w granicach, które może dać zapis rozkładu w pełnych minutach";
@@ -247,6 +249,72 @@
   function kierunekRozkladu(e) {
     if (wGranicachZaokraglenia(e)) return W_GRANICACH;
     return e > 0 ? "rozkład daje za mało czasu" : "rozkład daje za dużo czasu";
+  }
+
+  /* Wniosek jednym zdaniem dla czytelnika (panel); liczby i przedzialy -
+     w szczegolach (opis). */
+  function godzinyPasma(p) {
+    var x = ROZKLAD.pasma[p];
+    return x[0] + "–" + (x[1] + 1);
+  }
+  function godzinyGodz(h) { return h + "–" + (h + 1); }
+  function sek(s) { return Math.abs(Math.round(s)) + " s"; }
+
+  function wniosek(odc, godz, przystanki, tryb, fragmenty) {
+    if (tryb === "rozklad") {
+      var p = pasmoGodziny(godz), c = komorka(odc, godz, "rozklad");
+      if (p < 0) return "O tej godzinie rozkład nie jest oceniany (pasma dnia " +
+        ROZKLAD.pasma[0][0] + "–" + (ROZKLAD.pasma[ROZKLAD.pasma.length - 1][1] + 1) + ").";
+      if (!c) return "Za mało dni z przejazdami, żeby ocenić rozkład w godz. " + godzinyPasma(p) + ".";
+      var x = c[0], g = " w godz. " + godzinyPasma(p), t;
+      if (!wGranicachZaokraglenia(x[2])) {
+        t = "Rozkład daje linii " + x[0] + g + " za " + (x[2] > 0 ? "mało" : "dużo") +
+          " czasu: przejazd trwa zwykle " + sek(x[5]) + ", rozkład przewiduje " + sek(x[6]) + ".";
+      } else {
+        t = "Linia " + x[0] + g + " mieści się w rozkładzie: różnica " + fmtRoznica(x[2]) +
+          " nie przekracza dokładności rozkładu (pełne minuty).";
+      }
+      var fr = fragmentyOdcinka(fragmenty, odc, p).slice().sort(function (a, b) {
+        return Math.abs(b.e) - Math.abs(a.e);
+      });
+      if (fr.length) {
+        var f = fr[0], e = ROZKLAD.okres === "xi" ? f.e11 : f.e;
+        t += " Odcinek należy do ciągu " + (przystanki[f.s[0]] || f.s[0]) + " → " +
+          (przystanki[f.s[f.s.length - 1]] || f.s[f.s.length - 1]) + ", na którym linia " + f.l +
+          (e > 0 ? " traci łącznie " + sek(e) + " wobec rozkładu" : " ma łącznie " + sek(e) + " zapasu") +
+          " — powtarzalnie we wrześniu i w listopadzie." +
+          (fr.length > 1 ? " Takich ciągów przez ten odcinek: " + fr.length + "." : "");
+      }
+      return t;
+    }
+    var k = komorka(odc, godz, tryb || "iloraz");
+    if (!k) return "Za mało przejazdów w godz. " + godzinyGodz(godz) + ".";
+    if (TRYBY[tryb || "iloraz"].zrodlo === "o") {
+      var m = k[1], stan = Math.round(m) === 0 ? "przyjeżdżają zwykle o czasie"
+        : m > 0 ? "są zwykle spóźnione o " + fmtOpozn(m).slice(1)
+        : "przyjeżdżają zwykle " + fmtOpozn(m).slice(1) + " przed czasem";
+      return "Pojazdy planowo na " + (przystanki[odc.b] || odc.b) + " w godz. " + godzinyGodz(godz) +
+        " " + stan + "; punktualnie " + fmtProc(k[2]) + " z " + k[0] + " przyjazdów.";
+    }
+    var r = k[2], ile = r >= 2 ? liczba(r, 1) + " raza dłużej" : r >= 1.05 ? "o " + Math.round(100 * (r - 1)) + "% dłużej"
+      : r <= 0.95 ? "o " + Math.round(100 * (1 - r)) + "% krócej" : "tyle co";
+    return "W godz. " + godzinyGodz(godz) + " przejazd trwa zwykle " + Math.round(k[1]) + " s, " + ile +
+      " niż typowo w ciągu doby (" + Math.round(odc.d[1]) + " s); " + k[0] + " przejazdów.";
+  }
+
+  /* Ranking par: wniosek - ile par ma istotnie za malo / za duzo czasu
+     PONAD granice zapisu w pelnych minutach (MATH.md par. 2). Sama
+     istotnosc nie wystarcza: przy tysiacach przejazdow test znakow
+     potwierdza tez stale przesuniecie z zaokraglenia (do 60 s na parze). */
+  function podsumowaniePar(pary, typ) {
+    var w = pary.filter(function (p) { return pasujeTyp(p, typ); });
+    var ponad = function (p) { return p.i && Math.abs(p.d) >= ROZKLAD.prog; };
+    var malo = w.filter(function (p) { return ponad(p) && p.d > 0; }).length;
+    var duzo = w.filter(function (p) { return ponad(p) && p.d < 0; }).length;
+    var rodzaj = typ === "0" ? " tramwajowych" : typ === "3" ? " autobusowych" : "";
+    return "Rozkład daje za mało czasu o ponad " + ROZKLAD.prog + " s na " + malo + " z " + w.length +
+      " par przystanków" + rodzaj + ", za dużo — na " + duzo +
+      ". Mniejsze odchylenia może dać zapis rozkładu w pełnych minutach.";
   }
 
   /* Tooltip: nazwa, jedna liczba, kierunek. Pelny opis (opis) - w panelu
@@ -363,7 +431,7 @@
     fmtPrzedzial: fmtPrzedzial, fmtPasmo: fmtPasmo, W_GRANICACH: W_GRANICACH,
     fmtOkres: fmtOkres, wybierzOkres: wybierzOkres,
     pasujeTyp: pasujeTyp, ranking: ranking, rankingPar: rankingPar, skalaSchodow: skalaSchodow,
-    nazwa: nazwa, opis: opis, opisKrotki: opisKrotki,
+    nazwa: nazwa, opis: opis, opisKrotki: opisKrotki, wniosek: wniosek, podsumowaniePar: podsumowaniePar,
     filtrPunkt: filtrPunkt, etykietyPeronow: etykietyPeronow, fmtIloraz: fmtIloraz, fmtRoznica: fmtRoznica,
     fmtOpozn: fmtOpozn, fmtProc: fmtProc, fmtGodz: fmtGodz, fmtWartosc: fmtWartosc
   };

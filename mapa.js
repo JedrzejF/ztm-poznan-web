@@ -108,6 +108,7 @@
     var k = dane.kalibracja, tb = document.getElementById("k-tab"), m = motyw();
     document.getElementById("kalibracja").hidden = !k;
     if (!k) return;
+    document.getElementById("k-wniosek").textContent = L_.podsumowaniePar(k.pary, stan.typ);
     var lista = L_.rankingPar(k.pary, document.getElementById("k-kierunek").value, stan.typ,
                               document.getElementById("k-istotne").value === "1", 15);
     tb.innerHTML = "";
@@ -306,8 +307,7 @@
     document.getElementById("panel-tytul").textContent = L_.nazwa(o, dane.przystanki) + " (" + L_.TYPY[o.t] + ")";
     document.getElementById("panel-opis").textContent = linia === null
       ? "Za mało dób z przejazdami w każdym paśmie."
-      : "Linia " + linia + ": efekt w pasmach dnia; kreska — przedział 95%, przerywane — ±" +
-        prog + " s (zapis w pełnych minutach).";
+      : "Linia " + linia + " w pasmach dnia; kreska — przedział 95%, przerywane — ±" + prog + " s.";
   }
 
   /* Panel: pelny opis wybranego odcinka (tooltip ma tylko jedna liczbe),
@@ -322,7 +322,12 @@
       el.textContent = "";
       return;
     }
-    var t = L_.opis(w.odc, stan.godz, dane.przystanki, stan.tryb, dane.rozklad && dane.rozklad.fragmenty);
+    var fr = dane.rozklad && dane.rozklad.fragmenty;
+    document.getElementById("panel-wniosek").textContent =
+      L_.wniosek(w.odc, stan.godz, dane.przystanki, stan.tryb, fr);
+    // szczegoly tylko w trybie "rozklad" - w pozostalych wniosek ma wszystkie liczby
+    document.getElementById("panel-wiecej").hidden = stan.tryb !== "rozklad";
+    var t = L_.opis(w.odc, stan.godz, dane.przystanki, stan.tryb, fr);
     el.textContent = t.slice(t.indexOf("\n") + 1);
   }
 

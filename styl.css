@@ -66,9 +66,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; al
 #mapa { height: 62vh; min-height: 380px; border-radius: 8px; border: 1px solid var(--linia); }
 #panel { background: var(--tlo-2); border-radius: 8px; padding: 14px; }
 #panel.pusty h2 { margin: 0; font-weight: 500; color: var(--tekst-2); }
-#panel.pusty #profil, #panel.pusty p { display: none; }
-#panel-szczegoly { white-space: pre-line; font-size: 13px; margin: 0 0 10px;
-                   font-variant-numeric: tabular-nums; }
+#panel.pusty #profil, #panel.pusty p, #panel.pusty details { display: none; }
+#panel-wniosek, .wniosek { font-size: 15px; margin: 0 0 10px; }
+#panel-wiecej { margin: 0 0 10px; font-size: 13px; color: var(--tekst-2); }
+#panel-wiecej summary, .tabela summary { cursor: pointer; color: var(--akcent); }
+#panel-szczegoly { white-space: pre-line; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
 #panel-opis { margin: 6px 0 0; }
 #profil { width: 100%; height: auto; display: block; }
 #profil text { fill: var(--tekst-2); font-size: 10.5px; }
