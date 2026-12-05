@@ -1,0 +1,1 @@
+{"okresy": [{"id": "ix", "nazwa": "wrzesień", "opis": "próba główna, sieć zwykła", "od": "2026-09-04", "do": "2026-09-21", "n_dob": 12}, {"id": "xi", "nazwa": "listopad", "opis": "replikacja, sieć z 31.10", "od": "2026-11-02", "do": "2026-12-03", "n_dob": 21}], "domyslny": "ix"}

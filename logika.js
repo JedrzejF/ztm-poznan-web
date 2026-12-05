@@ -1,8 +1,8 @@
 /*
  * logika.js - czyste funkcje strony (bez DOM), testowane w Node
  * (tests/test_web.py). Strona NIE liczy miar: mediany, ilorazy i udzialy
- * przychodza gotowe z web/korki.py i web/opoznienia.py (D-036). Tu tylko
- * wybor, kolor, sortowanie i tekst.
+ * przychodza gotowe z web/korki.py, web/opoznienia.py i kalibracja.py (D-036).
+ * Tu tylko wybor, kolor, sortowanie i tekst.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -11,27 +11,59 @@
   "use strict";
 
   // Miary mapy. zrodlo: "h" - czas przejazdu odcinka (wg godziny przejazdu),
-  // "o" - opoznienie przy przyjezdzie na koniec odcinka (wg godziny PLANOWEJ).
+  // "o" - opoznienie przy przyjezdzie na koniec odcinka (wg godziny PLANOWEJ),
+  // "r" - efekt odchylenia od rozkladu (H3: linia x odcinek x pasmo, D-056);
+  //       komorka to lista linii [linia, n_dob, efekt, lo, hi, S, C],
+  //       najdalej od zera pierwsza - wg niej kolor.
   // Nasycenie koloru:
   //   iloraz      - symetrycznie w logarytmie: x1,5 i /1,5 to ta sama odleglosc
   //   roznica     - +-60 s liniowo
   //   opoznienie  - na granicach punktualnosci D-037: -60 s i +180 s, wiec
   //                 kolor pelny = juz niepunktualnie
   //   punktualnosc - 100% neutralnie, pelna czerwien przy 50%
+  //   rozklad     - +-120 s liniowo: najwyzszy prog wrazliwosci H3 (60/90/120 s),
+  //                 a ponizej granicy zaokraglenia 60 s kolor jest najwyzej
+  //                 w polowie drogi od szarosci
   var TRYBY = {
     iloraz: { zrodlo: "h", indeks: 2 },
     roznica: { zrodlo: "h", indeks: 1 },
     opoznienie: { zrodlo: "o", indeks: 1 },
-    punktualnosc: { zrodlo: "o", indeks: 2 }
+    punktualnosc: { zrodlo: "o", indeks: 2 },
+    rozklad: { zrodlo: "r", indeks: 2 }
   };
-  var NASYCENIE = { iloraz: Math.log2(1.5), roznica: 60, przed: 60, po: 180, punkt: 0.5 };
+  var NASYCENIE = { iloraz: Math.log2(1.5), roznica: 60, przed: 60, po: 180, punkt: 0.5,
+                    rozklad: 120 };
 
-  // Para rozbiezna palety (dataviz): niebieski <-> czerwony, szary srodek.
+  // Pasma H3 i granica zaokraglenia przychodza z danymi (kalibracja.PASMA,
+  // PROG_FRAGMENTU_S) - ustawiane po wczytaniu danych okresu; okres ("ix" /
+  // "xi") mowi, z ktorego okresu efekt fragmentu H3 idzie na pierwsze miejsce.
+  var ROZKLAD = { pasma: [], prog: 60, okres: "ix" };
+  function ustawRozklad(r) {
+    ROZKLAD = { pasma: r ? r.pasma : [], prog: r ? r.prog_s : 60,
+                okres: (r && r.okres) || "ix" };
+  }
+  /* Godzina -> indeks pasma albo -1 (noc i godziny poza pasmami). */
+  function pasmoGodziny(godz) {
+    for (var i = 0; i < ROZKLAD.pasma.length; i++) {
+      if (godz >= ROZKLAD.pasma[i][0] && godz <= ROZKLAD.pasma[i][1]) return i;
+    }
+    return -1;
+  }
+  /* Efekt w granicach, ktore moze dac zapis rozkladu w pelnych minutach
+     (MATH.md par. 2): |efekt| < 60 s - na mapie stonowany. */
+  function wGranicachZaokraglenia(v) {
+    return v !== null && v !== undefined && Math.abs(v) < ROZKLAD.prog;
+  }
+
+  // Para rozbiezna palety (dataviz): niebieski <-> czerwony, szary srodek;
+  // obrys - fragmenty potwierdzone w H3 (pod linia odcinka, kontrast z tlem).
   // Srodek ciemniejszy niz szarosc tla wykresu - na mapie siec w normie ma
   // byc widoczna, ale cofnieta.
   var MOTYWY = {
-    jasny: { szybciej: "#2a78d6", srodek: "#b9b8b3", wolniej: "#e34948", brak: "#d9d8d4" },
-    ciemny: { szybciej: "#3987e5", srodek: "#6b6a65", wolniej: "#e66767", brak: "#3a3a37" }
+    jasny: { szybciej: "#2a78d6", srodek: "#b9b8b3", wolniej: "#e34948", brak: "#d9d8d4",
+             obrys: "#2b2a27" },
+    ciemny: { szybciej: "#3987e5", srodek: "#6b6a65", wolniej: "#e66767", brak: "#3a3a37",
+              obrys: "#f2f1ec" }
   };
 
   function hexNaRgb(h) {
@@ -56,6 +88,7 @@
       case "roznica": return obetnij(v / NASYCENIE.roznica);
       case "opoznienie": return obetnij(v < 0 ? v / NASYCENIE.przed : v / NASYCENIE.po);
       case "punktualnosc": return obetnij((1 - v) / NASYCENIE.punkt);
+      case "rozklad": return obetnij(v / NASYCENIE.rozklad);
     }
     throw new Error("nieznana miara: " + tryb);
   }
@@ -69,7 +102,8 @@
 
   function komorka(odc, godz, tryb) {
     var zr = odc[TRYBY[tryb].zrodlo];
-    return (zr && zr[String(godz)]) || null;
+    var k = tryb === "rozklad" ? pasmoGodziny(godz) : godz;
+    return (zr && zr[String(k)]) || null;
   }
 
   /* Wartosc miary; null, gdy komorka ma za malo przejazdow (pominieta w danych). */
@@ -77,6 +111,7 @@
     var c = komorka(odc, godz, tryb);
     if (!c) return null;
     if (tryb === "roznica") return c[1] - odc.d[1];
+    if (tryb === "rozklad") return c[0][2];
     return c[TRYBY[tryb].indeks];
   }
 
@@ -85,13 +120,28 @@
   }
 
   /* Najgorsze odcinki w godzinie: najwieksze wydluzenie/opoznienie,
-     najnizsza punktualnosc. */
+     najnizsza punktualnosc; rozklad - najdalej od zera w obie strony. */
   function ranking(odcinki, godz, typ, tryb, ile) {
     var znak = tryb === "punktualnosc" ? 1 : -1;
+    var miara = tryb === "rozklad"
+      ? function (o) { return Math.abs(wartosc(o, godz, tryb)); }
+      : function (o) { return wartosc(o, godz, tryb); };
     return odcinki
       .filter(function (o) { return pasujeTyp(o, typ) && wartosc(o, godz, tryb) !== null; })
-      .sort(function (a, b) { return znak * (wartosc(a, godz, tryb) - wartosc(b, godz, tryb)); })
+      .sort(function (a, b) { return znak * (miara(a) - miara(b)); })
       .slice(0, ile || 15);
+  }
+
+  /* Fragmenty potwierdzone w H3, ktore przechodza przez odcinek (a -> b jako
+     kolejne przystanki fragmentu), w danym pasmie i typie pojazdu. */
+  function fragmentyOdcinka(fragmenty, odc, pasmo) {
+    return (fragmenty || []).filter(function (f) {
+      if (f.p !== pasmo || String(f.t) !== String(odc.t)) return false;
+      for (var i = 0; i + 1 < f.s.length; i++) {
+        if (f.s[i] === odc.a && f.s[i + 1] === odc.b) return true;
+      }
+      return false;
+    });
   }
 
   /* Ranking par wg mediany odchylenia od rozkladu (dane z kalibracja.py).
@@ -133,8 +183,17 @@
   function fmtGodz(h) {
     return String(h).padStart(2, "0") + ":00–" + String(h).padStart(2, "0") + ":59";
   }
+  function fmtPrzedzial(lo, hi) {
+    if (lo === null || hi === null || lo === undefined || hi === undefined) return "";
+    var f = function (s) { return fmtRoznica(s).replace(" s", ""); };
+    return "[" + f(lo) + "; " + f(hi) + " s]";
+  }
+  function fmtPasmo(p) {
+    var x = ROZKLAD.pasma[p];
+    return x ? String(x[0]).padStart(2, "0") + ":00–" + String(x[1]).padStart(2, "0") + ":59" : "";
+  }
   function fmtWartosc(v, tryb) {
-    return tryb === "iloraz" ? fmtIloraz(v) : tryb === "roznica" ? fmtRoznica(v)
+    return tryb === "iloraz" ? fmtIloraz(v) : tryb === "roznica" || tryb === "rozklad" ? fmtRoznica(v)
          : tryb === "opoznienie" ? fmtOpozn(v) : fmtProc(v);
   }
   var TYPY = { "0": "tramwaj", "3": "autobus" };
@@ -143,8 +202,46 @@
     return (przystanki[odc.a] || odc.a) + " → " + (przystanki[odc.b] || odc.b);
   }
 
-  function opis(odc, godz, przystanki, tryb) {
+  var W_GRANICACH = "w granicach, które może dać zapis rozkładu w pełnych minutach";
+
+  /* Opis trybu "rozklad": linia najdalej od zera z pomiarem, rozkladem,
+     efektem i przedzialem, pozostale linie, iloraz godzina/doba z mapy korkow
+     i fragmenty potwierdzone w H3 przechodzace przez odcinek. */
+  function opisRozkladu(odc, godz, przystanki, fragmenty) {
+    var p = pasmoGodziny(godz), c = komorka(odc, godz, "rozklad");
+    if (p < 0) return "\n" + fmtGodz(godz) + ": poza pasmami dnia (" + fmtPasmo(0).slice(0, 5) +
+                      "–" + fmtPasmo(ROZKLAD.pasma.length - 1).slice(-5) + ")";
+    var t = "\npasmo " + fmtPasmo(p) + ", dni robocze";
+    if (!c) return t + "\nza mało dób z przejazdami";
+    var x = c[0];
+    t += "\nlinia " + x[0] + ": zmierzona mediana " + Math.round(x[5]) + " s, rozkładowa " +
+         Math.round(x[6]) + " s\nefekt " + fmtRoznica(x[2]) + " " + fmtPrzedzial(x[3], x[4]) +
+         " (" + (x[2] > 0 ? "rozkład daje za mało czasu" : x[2] < 0 ? "rozkład daje za dużo czasu" : "zgodnie z rozkładem") +
+         ", " + x[1] + " dób)";
+    if (wGranicachZaokraglenia(x[2])) t += "\n— " + W_GRANICACH;
+    if (c.length > 1) {
+      t += "\ninne linie: " + c.slice(1, 6).map(function (y) {
+        return y[0] + " " + fmtRoznica(y[2]);
+      }).join(", ") + (c.length > 6 ? " …" : "");
+    }
+    var h = odc.h && odc.h[String(godz)];
+    if (h) t += "\n" + fmtGodz(godz) + " wobec doby odcinka: " + fmtIloraz(h[2]);
+    // fragment wybrany na IX (przedzial z IX), potwierdzony na XI: na mapie
+    // listopadowej najpierw efekt listopadowy (bez przedzialu - H3 go nie liczy)
+    fragmentyOdcinka(fragmenty, odc, p).forEach(function (f) {
+      t += "\nfragment potwierdzony w H3: linia " + f.l + ", " + (przystanki[f.s[0]] || f.s[0]) +
+           " → " + (przystanki[f.s[f.s.length - 1]] || f.s[f.s.length - 1]) + " (" +
+           (f.s.length - 1) + " odc.), efekt skumulowany " + (ROZKLAD.okres === "xi"
+             ? fmtRoznica(f.e11) + " (" + f.n11 + " dób), we wrześniu " + fmtRoznica(f.e) + " " +
+               fmtPrzedzial(f.lo, f.hi)
+             : fmtRoznica(f.e) + " " + fmtPrzedzial(f.lo, f.hi) + ", w listopadzie " + fmtRoznica(f.e11));
+    });
+    return t;
+  }
+
+  function opis(odc, godz, przystanki, tryb, fragmenty) {
     var glowa = nazwa(odc, przystanki) + " (" + (TYPY[odc.t] || "typ " + odc.t) + ")";
+    if (tryb === "rozklad") return glowa + opisRozkladu(odc, godz, przystanki, fragmenty);
     var c = komorka(odc, godz, tryb || "iloraz");
     if (!c) return glowa + "\n" + fmtGodz(godz) + ": za mało przejazdów";
     if (TRYBY[tryb || "iloraz"].zrodlo === "o") {
@@ -202,6 +299,16 @@
              inne: [] };
   }
 
+  /* Okresy mapy (data/okresy.json z web/publikuj.py). */
+  function fmtData(d) { return d.slice(8, 10) + "." + d.slice(5, 7); }
+  function fmtOkres(o) {
+    return o.nazwa + " " + fmtData(o.od) + "–" + fmtData(o.do) + " (" + o.n_dob + " dób)";
+  }
+  /* Okres z adresu (?okres=xi), jesli jest na liscie; inaczej domyslny. */
+  function wybierzOkres(lista, zadany) {
+    return lista.okresy.some(function (o) { return o.id === zadany; }) ? zadany : lista.domyslny;
+  }
+
   /* Etykiety peronow: ta sama nazwa drugi raz na trasie -> "peron 2". */
   function etykietyPeronow(d, linia, k, nazwy) {
     var t = d.trasy[linia] && d.trasy[linia][k], licz = {}, wynik = {};
@@ -217,6 +324,10 @@
   return {
     TRYBY: TRYBY, NASYCENIE: NASYCENIE, MOTYWY: MOTYWY, TYPY: TYPY,
     pozycja: pozycja, kolor: kolor, komorka: komorka, wartosc: wartosc,
+    ustawRozklad: ustawRozklad, pasmoGodziny: pasmoGodziny,
+    wGranicachZaokraglenia: wGranicachZaokraglenia, fragmentyOdcinka: fragmentyOdcinka,
+    fmtPrzedzial: fmtPrzedzial, fmtPasmo: fmtPasmo, W_GRANICACH: W_GRANICACH,
+    fmtOkres: fmtOkres, wybierzOkres: wybierzOkres,
     pasujeTyp: pasujeTyp, ranking: ranking, rankingPar: rankingPar, skalaSchodow: skalaSchodow,
     nazwa: nazwa, opis: opis,
     filtrPunkt: filtrPunkt, etykietyPeronow: etykietyPeronow, fmtIloraz: fmtIloraz, fmtRoznica: fmtRoznica,

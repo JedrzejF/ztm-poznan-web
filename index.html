@@ -6,15 +6,18 @@
 <title>Korki i opóźnienia</title>
 <meta name="description" content="Które odcinki komunikacji miejskiej w Poznaniu wydłużają się o danej porze dnia — pomiar z GTFS-RT.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styl.css?v=973669867d">
+<link rel="stylesheet" href="styl.css?v=26d197439a">
 </head>
 <body>
 <header>
   <h1>Korki i opóźnienia</h1>
-  <p class="podtytul">Gdzie i o której komunikacja miejska w Poznaniu jedzie wolniej niż zwykle i jak bardzo odstaje od rozkładu — dni robocze, pomiar z GTFS-RT ZTM Poznań.</p>
+  <p class="podtytul">Gdzie i o której komunikacja miejska w Poznaniu jedzie wolniej niż zwykle, gdzie rozkład jest źle ustawiony i jak bardzo pojazdy od niego odstają — dni robocze, pomiar z GTFS-RT ZTM Poznań.</p>
 </header>
 
 <section class="sterowanie" aria-label="Filtry">
+  <fieldset id="okres">
+    <legend>Okres</legend>
+  </fieldset>
   <label class="suwak">
     <span>Godzina <output id="godz-etykieta">15:00–15:59</output></span>
     <input id="godz" type="range" min="4" max="23" step="1" value="15">
@@ -27,8 +30,9 @@
   </fieldset>
   <fieldset>
     <legend>Miara</legend>
-    <label><input type="radio" name="tryb" value="iloraz" checked> korek (× doby)</label>
-    <label><input type="radio" name="tryb" value="roznica"> korek [s]</label>
+    <label><input type="radio" name="tryb" value="korki" checked> korki (wobec typowej doby odcinka)
+      <select id="korki-jedn" aria-label="Jednostka korków"><option value="iloraz">× doby</option><option value="roznica">sekundy</option></select></label>
+    <label><input type="radio" name="tryb" value="rozklad"> rozkład (wobec czasu rozkładowego)</label>
     <label><input type="radio" name="tryb" value="opoznienie"> opóźnienie</label>
     <label><input type="radio" name="tryb" value="punktualnosc"> punktualność</label>
   </fieldset>
@@ -39,6 +43,7 @@
   <span class="pasek" id="leg-pasek"></span>
   <span id="leg-prawa">×1,5 wolniej</span>
   <span class="brak"><i></i> za mało przejazdów</span>
+  <span class="obrys" id="leg-obrys" hidden><i></i> fragment potwierdzony w H3; szare — w granicach zapisu rozkładu w pełnych minutach (±60 s)</span>
 </div>
 
 <main>
@@ -111,7 +116,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-polylineoffset@1.1.1/leaflet.polylineoffset.js"></script>
-<script src="logika.js?v=77c07ce453"></script>
-<script src="mapa.js?v=79740b559d"></script>
+<script src="logika.js?v=92b9119ad2"></script>
+<script src="mapa.js?v=a342b1799d"></script>
 </body>
 </html>

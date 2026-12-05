@@ -48,12 +48,15 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .suwak input { width: 100%; accent-color: var(--akcent); }
 output { font-variant-numeric: tabular-nums; font-weight: 600; margin-left: 6px; }
 fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 12px; flex-wrap: wrap; }
+fieldset[hidden] { display: none; }
 legend { color: var(--tekst-2); font-size: 13px; padding: 0; margin-bottom: 4px; width: 100%; }
 fieldset label { white-space: nowrap; }
 
 .legenda { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
            font-size: 13px; color: var(--tekst-2); padding-bottom: 10px; }
 .legenda .pasek { width: 180px; height: 8px; border-radius: 4px; }
+.legenda .obrys i { display: inline-block; width: 22px; height: 7px; border-radius: 3px;
+  vertical-align: middle; margin-right: 4px; }
 .legenda .brak i { display: inline-block; width: 22px; height: 3px; border-radius: 2px;
                    vertical-align: middle; margin-right: 4px; background: var(--linia); }
 
