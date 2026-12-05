@@ -6,7 +6,7 @@
 <title>Korki i opóźnienia</title>
 <meta name="description" content="Które odcinki komunikacji miejskiej w Poznaniu wydłużają się o danej porze dnia — pomiar z GTFS-RT.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styl.css?v=26d197439a">
+<link rel="stylesheet" href="styl.css?v=f6d4a2f0c6">
 </head>
 <body>
 <header>
@@ -39,19 +39,18 @@
 </section>
 
 <div class="legenda" aria-hidden="true">
-  <span id="leg-lewa">÷1,5 szybciej</span>
-  <span class="pasek" id="leg-pasek"></span>
-  <span id="leg-prawa">×1,5 wolniej</span>
+  <span class="skala"><span id="leg-lewa">÷1,5 szybciej</span><span class="pasek" id="leg-pasek"></span><span id="leg-prawa">×1,5 wolniej</span></span>
   <span class="brak"><i></i> za mało przejazdów</span>
-  <span class="obrys" id="leg-obrys" hidden><i></i> fragment potwierdzony w H3; szare — w granicach zapisu rozkładu w pełnych minutach (±60 s)</span>
+  <span class="obrys" id="leg-obrys" hidden><i></i> poświata — fragment potwierdzony w H3; szare odcinki — w granicach zapisu rozkładu w pełnych minutach (±60 s)</span>
 </div>
 
 <main>
   <div id="mapa" role="region" aria-label="Mapa odcinków"></div>
   <aside id="panel">
-    <h2 id="panel-tytul">Kliknij odcinek na mapie</h2>
-    <p id="panel-opis" class="drobny">Profil dobowy: mediana czasu przejazdu w każdej godzinie, linia przerywana — mediana całej doby.</p>
+    <h2 id="panel-tytul">Kliknij odcinek na mapie albo wiersz tabeli</h2>
+    <p id="panel-szczegoly"></p>
     <svg id="profil" viewBox="0 0 320 160" role="img" aria-label="Profil dobowy odcinka"></svg>
+    <p id="panel-opis" class="drobny"></p>
   </aside>
 </main>
 
@@ -116,7 +115,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-polylineoffset@1.1.1/leaflet.polylineoffset.js"></script>
-<script src="logika.js?v=92b9119ad2"></script>
-<script src="mapa.js?v=a342b1799d"></script>
+<script src="logika.js?v=afbc89198e"></script>
+<script src="mapa.js?v=8648577ff8"></script>
 </body>
 </html>

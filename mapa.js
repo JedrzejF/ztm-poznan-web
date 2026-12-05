@@ -4,7 +4,7 @@
   var L_ = window.Logika;
   var stan = { godz: 15, typ: "wszystkie", tryb: "iloraz", wybrany: null };
   var dane, punkt, mapa, warstwy = [], podklad, obrysy, okresy, okres, zadanie = 0;
-  var OPIS_PANELU = document.getElementById("panel-opis").textContent;
+  var TYTUL_PANELU = document.getElementById("panel-tytul").textContent;
 
   var LEGENDA = {
     iloraz: ["÷1,5 szybciej", "×1,5 wolniej"],
@@ -40,13 +40,17 @@
       : "linear-gradient(90deg," + P.szybciej + "," + P.srodek + "," + P.wolniej + ")";
     document.getElementById("leg-lewa").textContent = LEGENDA[stan.tryb][0];
     document.getElementById("leg-prawa").textContent = LEGENDA[stan.tryb][1];
-    document.querySelector(".legenda .brak i").style.background = P.brak;
+    document.querySelector(".legenda .brak i").style.background =
+      "repeating-linear-gradient(90deg," + P.brak + " 0 4px,transparent 4px 8px)";
     document.getElementById("leg-obrys").hidden = stan.tryb !== "rozklad";
-    document.querySelector(".legenda .obrys i").style.background = P.obrys;
+    document.querySelector(".legenda .obrys i").style.background =
+      "linear-gradient(90deg," + P.szybciej + " 50%," + P.wolniej + " 50%)";
   }
 
-  /* Obrys fragmentow potwierdzonych w H3 w pasmie biezacej godziny: grubsza
-     linia pod odcinkami fragmentu (osobna warstwa ponizej odcinkow). */
+  /* Fragmenty potwierdzone w H3 w pasmie biezacej godziny: poswiata w kolorze
+     kierunku fragmentu pod jego odcinkami (osobna warstwa ponizej odcinkow).
+     Odcinek w granicach +-60 s moze lezec w potwierdzonym fragmencie - wtedy
+     poswiata mowi, ze odchylenie narasta na calym ciagu. */
   function rysujObrysy(m) {
     obrysy.clearLayers();
     var p = L_.pasmoGodziny(stan.godz);
@@ -57,8 +61,9 @@
       if (f.p !== p || !L_.pasujeTyp(f, stan.typ)) return;
       for (var i = 0; i + 1 < f.s.length; i++) {
         var w = idx[f.s[i] + "|" + f.s[i + 1] + "|" + f.t];
-        if (w) L.polyline(w.odc.g, { pane: "obrys", color: L_.MOTYWY[m].obrys, weight: 8,
-                                     opacity: 0.45, lineCap: "round", interactive: false }).addTo(obrysy);
+        if (w) L.polyline(w.odc.g, { pane: "obrys", weight: 9, opacity: 0.25, lineCap: "round",
+                                     color: f.e > 0 ? L_.MOTYWY[m].wolniej : L_.MOTYWY[m].szybciej,
+                                     interactive: false }).addTo(obrysy);
       }
     });
   }
@@ -73,12 +78,14 @@
       var stonowany = stan.tryb === "rozklad" && L_.wGranicachZaokraglenia(v);
       w.linia.setStyle({
         color: L_.kolor(v, stan.tryb, m), interactive: true,
-        weight: v === null ? 1.5 : (w === stan.wybrany ? 6 : stonowany ? 2.5 : 3.5),
-        opacity: v === null ? 0.5 : stonowany ? 0.55 : 0.95
+        weight: v === null ? 2 : (w === stan.wybrany ? 6 : stonowany ? 2.5 : 3.5),
+        opacity: v === null ? 0.8 : stonowany ? 0.55 : 0.95,
+        dashArray: v === null ? "3 5" : null      // brak danych: wzor, nie tylko odcien
       });
       if (v !== null) w.linia.bringToFront();
     });
     rysujObrysy(m);
+    szczegoly();
     var p = L_.pasmoGodziny(stan.godz);
     document.getElementById("godz-etykieta").textContent = L_.fmtGodz(stan.godz) +
       (stan.tryb === "rozklad" ? (p < 0 ? " (poza pasmami)" : " → pasmo " + L_.fmtPasmo(p)) : "");
@@ -221,7 +228,7 @@
              L_.fmtGodz(h) + ": " + L_.fmtOpozn(c[1]) + ", punktualnie " + L_.fmtProc(c[2]) +
              ", n=" + c[0] + "</title></rect>";
       }
-      [[0, "0"], [180, "+3 min"]].forEach(function (p) {
+      [[0, "0"], [180, "3 min"]].forEach(function (p) {
         s += "<line x1='" + lewo + "' x2='" + W + "' y1='" + y(p[0]) + "' y2='" + y(p[0]) +
              "' stroke='currentColor' stroke-dasharray='" + (p[0] ? "4 3" : "0") + "' opacity='0.5'/>" +
              "<text x='" + (lewo - 4) + "' y='" + (y(p[0]) + 3) + "' text-anchor='end'>" + p[1] + "</text>";
@@ -252,10 +259,8 @@
     svg.innerHTML = s;
     document.getElementById("panel-tytul").textContent = L_.nazwa(o, dane.przystanki) + " (" + L_.TYPY[o.t] + ")";
     document.getElementById("panel-opis").textContent = zOpozn
-      ? "Mediana opóźnienia przy przyjeździe na " + (dane.przystanki[o.b] || o.b) +
-        " wg godziny planowej; przerywana linia — granica 3 min."
-      : "Mediana czasu przejazdu w każdej godzinie; przerywana linia — mediana całej doby (" +
-        Math.round(o.d[1]) + " s, " + o.d[0] + " przejazdów).";
+      ? "Mediana opóźnienia wg godziny planowej; przerywana — 3 min."
+      : "Mediana czasu przejazdu wg godziny; przerywana — cała doba (" + Math.round(o.d[1]) + " s).";
   }
 
   /* Profil trybu "rozklad": efekt linii w kazdym pasmie z przedzialem 95%,
@@ -301,8 +306,24 @@
     document.getElementById("panel-tytul").textContent = L_.nazwa(o, dane.przystanki) + " (" + L_.TYPY[o.t] + ")";
     document.getElementById("panel-opis").textContent = linia === null
       ? "Za mało dób z przejazdami w każdym paśmie."
-      : "Linia " + linia + ": efekt odchylenia od rozkładu w pasmach dnia (mediana median dobowych, kreska — przedział 95% z bootstrapu po dobach). Linie przerywane — ±" +
-        prog + " s: w tych granicach odchylenie może dać zapis rozkładu w pełnych minutach.";
+      : "Linia " + linia + ": efekt w pasmach dnia; kreska — przedział 95%, przerywane — ±" +
+        prog + " s (zapis w pełnych minutach).";
+  }
+
+  /* Panel: pelny opis wybranego odcinka (tooltip ma tylko jedna liczbe),
+     bez wyboru - sama podpowiedz. */
+  function szczegoly() {
+    var w = stan.wybrany, el = document.getElementById("panel-szczegoly");
+    document.getElementById("panel").classList.toggle("pusty", !w);
+    if (!w) {
+      document.getElementById("panel-tytul").textContent = TYTUL_PANELU;
+      document.getElementById("panel-opis").textContent = "";
+      document.getElementById("profil").innerHTML = "";
+      el.textContent = "";
+      return;
+    }
+    var t = L_.opis(w.odc, stan.godz, dane.przystanki, stan.tryb, dane.rozklad && dane.rozklad.fragmenty);
+    el.textContent = t.slice(t.indexOf("\n") + 1);
   }
 
   function wybierz(w) {
@@ -453,17 +474,14 @@
       var linia = L.polyline(o.g, { offset: 2.5, lineCap: "round" }).addTo(mapa);
       var w = { odc: o, linia: linia };
       linia.bindTooltip(function () {
-        return L_.opis(o, stan.godz, d.przystanki, stan.tryb, d.rozklad && d.rozklad.fragmenty);
+        return L_.opisKrotki(o, stan.godz, d.przystanki, stan.tryb, d.rozklad && d.rozklad.fragmenty);
       }, { sticky: true });
-      linia.on("click", function () { wybierz(w); });
+      // ponowne klikniecie wybranego odcinka zdejmuje wybor
+      linia.on("click", function () { wybierz(stan.wybrany === w ? null : w); });
       warstwy.push(w);
     });
     stan.wybrany = klucz ? warstwy.find(function (w) { return kluczOdc(w.odc) === klucz; }) || null : null;
-    if (!stan.wybrany) {
-      document.getElementById("panel-tytul").textContent = "Kliknij odcinek na mapie";
-      document.getElementById("panel-opis").textContent = OPIS_PANELU;
-      document.getElementById("profil").innerHTML = "";
-    }
+    if (!stan.wybrany) szczegoly();
     var dz = d.meta.doby, o = okresy.okresy.find(function (x) { return x.id === okres; });
     document.getElementById("meta").textContent = "Okres: " + o.nazwa + " (" + o.opis + "), " +
       dz.length + " dób roboczych: " + dz[0] + " – " + dz[dz.length - 1] +

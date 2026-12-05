@@ -29,6 +29,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }     /* takze przy display: flex w regule klasy */
 body {
   margin: 0; padding: 0 16px 32px;
   background: var(--tlo); color: var(--tekst);
@@ -48,23 +49,29 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .suwak input { width: 100%; accent-color: var(--akcent); }
 output { font-variant-numeric: tabular-nums; font-weight: 600; margin-left: 6px; }
 fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 12px; flex-wrap: wrap; }
-fieldset[hidden] { display: none; }
 legend { color: var(--tekst-2); font-size: 13px; padding: 0; margin-bottom: 4px; width: 100%; }
 fieldset label { white-space: nowrap; }
 
 .legenda { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
            font-size: 13px; color: var(--tekst-2); padding-bottom: 10px; }
-.legenda .pasek { width: 180px; height: 8px; border-radius: 4px; }
-.legenda .obrys i { display: inline-block; width: 22px; height: 7px; border-radius: 3px;
-  vertical-align: middle; margin-right: 4px; }
+.legenda .skala { display: inline-grid; grid-template-columns: auto 180px auto; gap: 8px;
+                  align-items: center; }
+.legenda .pasek { width: 100%; height: 8px; border-radius: 4px; }
+.legenda .obrys i { display: inline-block; width: 22px; height: 10px; border-radius: 5px;
+  vertical-align: middle; margin-right: 4px; opacity: 0.35; }
 .legenda .brak i { display: inline-block; width: 22px; height: 3px; border-radius: 2px;
                    vertical-align: middle; margin-right: 4px; background: var(--linia); }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 #mapa { height: 62vh; min-height: 380px; border-radius: 8px; border: 1px solid var(--linia); }
 #panel { background: var(--tlo-2); border-radius: 8px; padding: 14px; }
-#profil { width: 100%; height: auto; }
-#profil text { fill: var(--tekst-2); font-size: 9px; }
+#panel.pusty h2 { margin: 0; font-weight: 500; color: var(--tekst-2); }
+#panel.pusty #profil, #panel.pusty p { display: none; }
+#panel-szczegoly { white-space: pre-line; font-size: 13px; margin: 0 0 10px;
+                   font-variant-numeric: tabular-nums; }
+#panel-opis { margin: 6px 0 0; }
+#profil { width: 100%; height: auto; display: block; }
+#profil text { fill: var(--tekst-2); font-size: 10.5px; }
 
 .tabela { margin-top: 24px; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -76,11 +83,18 @@ tbody tr:hover { background: var(--tlo-2); }
 .kropka { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 6px; vertical-align: -1px; }
 
 footer { margin-top: 20px; border-top: 1px solid var(--linia); padding-top: 12px; }
-.leaflet-tooltip { white-space: pre-line; font: 13px/1.4 system-ui, sans-serif; }
+/* max-content: tooltip po lewej stronie kursora nie sciska sie do waskiej kolumny */
+.leaflet-tooltip { white-space: pre-line; font: 13px/1.4 system-ui, sans-serif;
+                   width: max-content; max-width: 340px; }
 
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; }
   #mapa { height: 55vh; }
+  /* legenda: pasek na cala szerokosc, opisy koncow pod nim */
+  .legenda .skala { display: grid; width: 100%; grid-template-columns: 1fr 1fr; }
+  .legenda .pasek { grid-column: 1 / -1; grid-row: 1; }
+  #leg-lewa { grid-row: 2; }
+  #leg-prawa { grid-row: 2; text-align: right; }
 }
 
 .filtry { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: end; margin: 8px 0 12px; }

@@ -56,14 +56,13 @@
   }
 
   // Para rozbiezna palety (dataviz): niebieski <-> czerwony, szary srodek;
-  // obrys - fragmenty potwierdzone w H3 (pod linia odcinka, kontrast z tlem).
+  // brak danych - jasnoszary, na mapie przerywany (odroznia sie od srodka
+  // wzorem, nie tylko odcieniem).
   // Srodek ciemniejszy niz szarosc tla wykresu - na mapie siec w normie ma
   // byc widoczna, ale cofnieta.
   var MOTYWY = {
-    jasny: { szybciej: "#2a78d6", srodek: "#b9b8b3", wolniej: "#e34948", brak: "#d9d8d4",
-             obrys: "#2b2a27" },
-    ciemny: { szybciej: "#3987e5", srodek: "#6b6a65", wolniej: "#e66767", brak: "#3a3a37",
-              obrys: "#f2f1ec" }
+    jasny: { szybciej: "#2a78d6", srodek: "#b9b8b3", wolniej: "#e34948", brak: "#d9d8d4" },
+    ciemny: { szybciej: "#3987e5", srodek: "#6b6a65", wolniej: "#e66767", brak: "#3a3a37" }
   };
 
   function hexNaRgb(h) {
@@ -171,12 +170,15 @@
   function fmtIloraz(x) {
     return x >= 1 ? "×" + liczba(x, 2) : "÷" + liczba(1 / x, 2);
   }
+  // znak wg wartosci po zaokragleniu: +0,3 s to "0 s", nie "+0 s"
+  function znak(r) { return r > 0 ? "+" : r < 0 ? "−" : ""; }
   function fmtRoznica(s) {
-    return (s > 0 ? "+" : s < 0 ? "−" : "±") + Math.abs(Math.round(s)) + " s";
+    var r = Math.round(s);
+    return znak(r) + Math.abs(r) + " s";
   }
   function fmtOpozn(s) {
     var a = Math.abs(Math.round(s)), m = Math.floor(a / 60), r = a % 60;
-    var z = s > 0 ? "+" : s < 0 ? "−" : "±";
+    var z = znak(Math.round(s));
     return z + (m ? m + " min " + String(r).padStart(2, "0") + " s" : r + " s");
   }
   function fmtProc(p) { return Math.round(100 * p) + "%"; }
@@ -216,9 +218,7 @@
     var x = c[0];
     t += "\nlinia " + x[0] + ": zmierzona mediana " + Math.round(x[5]) + " s, rozkładowa " +
          Math.round(x[6]) + " s\nefekt " + fmtRoznica(x[2]) + " " + fmtPrzedzial(x[3], x[4]) +
-         " (" + (x[2] > 0 ? "rozkład daje za mało czasu" : x[2] < 0 ? "rozkład daje za dużo czasu" : "zgodnie z rozkładem") +
-         ", " + x[1] + " dób)";
-    if (wGranicachZaokraglenia(x[2])) t += "\n— " + W_GRANICACH;
+         ", " + x[1] + " dób\n" + kierunekRozkladu(x[2]);
     if (c.length > 1) {
       t += "\ninne linie: " + c.slice(1, 6).map(function (y) {
         return y[0] + " " + fmtRoznica(y[2]);
@@ -228,15 +228,49 @@
     if (h) t += "\n" + fmtGodz(godz) + " wobec doby odcinka: " + fmtIloraz(h[2]);
     // fragment wybrany na IX (przedzial z IX), potwierdzony na XI: na mapie
     // listopadowej najpierw efekt listopadowy (bez przedzialu - H3 go nie liczy)
-    fragmentyOdcinka(fragmenty, odc, p).forEach(function (f) {
-      t += "\nfragment potwierdzony w H3: linia " + f.l + ", " + (przystanki[f.s[0]] || f.s[0]) +
+    var fr = fragmentyOdcinka(fragmenty, odc, p);
+    if (fr.length) t += "\nfragmenty potwierdzone w H3 (" + fr.length + "):";
+    fr.slice(0, MAKS_FRAGMENTOW).forEach(function (f) {
+      t += "\n· linia " + f.l + ", " + (przystanki[f.s[0]] || f.s[0]) +
            " → " + (przystanki[f.s[f.s.length - 1]] || f.s[f.s.length - 1]) + " (" +
            (f.s.length - 1) + " odc.), efekt skumulowany " + (ROZKLAD.okres === "xi"
              ? fmtRoznica(f.e11) + " (" + f.n11 + " dób), we wrześniu " + fmtRoznica(f.e) + " " +
                fmtPrzedzial(f.lo, f.hi)
              : fmtRoznica(f.e) + " " + fmtPrzedzial(f.lo, f.hi) + ", w listopadzie " + fmtRoznica(f.e11));
     });
+    if (fr.length > MAKS_FRAGMENTOW) t += "\n· … i " + (fr.length - MAKS_FRAGMENTOW) + " innych";
     return t;
+  }
+  var MAKS_FRAGMENTOW = 6;
+
+  /* Kierunek odchylenia; |efekt| < 60 s - zapis w pelnych minutach, bez kierunku. */
+  function kierunekRozkladu(e) {
+    if (wGranicachZaokraglenia(e)) return W_GRANICACH;
+    return e > 0 ? "rozkład daje za mało czasu" : "rozkład daje za dużo czasu";
+  }
+
+  /* Tooltip: nazwa, jedna liczba, kierunek. Pelny opis (opis) - w panelu
+     po kliknieciu, takze na telefonie, gdzie tooltip sie nie otwiera. */
+  function opisKrotki(odc, godz, przystanki, tryb, fragmenty) {
+    var glowa = nazwa(odc, przystanki) + " (" + (TYPY[odc.t] || "typ " + odc.t) + ")";
+    if (tryb === "rozklad") {
+      var p = pasmoGodziny(godz), c = komorka(odc, godz, "rozklad");
+      if (p < 0) return glowa + "\npoza pasmami dnia";
+      if (!c) return glowa + "\nza mało dób z przejazdami";
+      var fr = fragmentyOdcinka(fragmenty, odc, p).length;
+      return glowa + "\nlinia " + c[0][0] + ": " + fmtRoznica(c[0][2]) + ", " +
+        (wGranicachZaokraglenia(c[0][2]) ? "w granicach ±" + ROZKLAD.prog + " s" : kierunekRozkladu(c[0][2])) +
+        (c.length > 1 ? "\n+ " + (c.length - 1) + (c.length > 2 ? " inne linie" : " inna linia") : "") +
+        (fr ? "\nw " + fr + (fr > 1 ? " fragmentach potwierdzonych" : " fragmencie potwierdzonym") +
+              " w H3" : "");
+    }
+    var k = komorka(odc, godz, tryb || "iloraz");
+    if (!k) return glowa + "\n" + fmtGodz(godz) + ": za mało przejazdów";
+    if (TRYBY[tryb || "iloraz"].zrodlo === "o") {
+      return glowa + "\n" + fmtGodz(godz) + ": " + fmtOpozn(k[1]) + ", punktualnie " + fmtProc(k[2]);
+    }
+    return glowa + "\n" + fmtGodz(godz) + ": " + Math.round(k[1]) + " s, " + fmtIloraz(k[2]) +
+      " wobec doby";
   }
 
   function opis(odc, godz, przystanki, tryb, fragmenty) {
@@ -329,7 +363,7 @@
     fmtPrzedzial: fmtPrzedzial, fmtPasmo: fmtPasmo, W_GRANICACH: W_GRANICACH,
     fmtOkres: fmtOkres, wybierzOkres: wybierzOkres,
     pasujeTyp: pasujeTyp, ranking: ranking, rankingPar: rankingPar, skalaSchodow: skalaSchodow,
-    nazwa: nazwa, opis: opis,
+    nazwa: nazwa, opis: opis, opisKrotki: opisKrotki,
     filtrPunkt: filtrPunkt, etykietyPeronow: etykietyPeronow, fmtIloraz: fmtIloraz, fmtRoznica: fmtRoznica,
     fmtOpozn: fmtOpozn, fmtProc: fmtProc, fmtGodz: fmtGodz, fmtWartosc: fmtWartosc
   };
