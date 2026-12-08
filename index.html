@@ -4,24 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Korki i opóźnienia</title>
-<meta name="description" content="Które odcinki komunikacji miejskiej w Poznaniu wydłużają się o danej porze dnia — pomiar z GTFS-RT.">
+<meta name="description" content="Gdzie komunikacja miejska w Poznaniu spóźnia się? Gdzie rozkład jest źle ustawiony? Pomiar z GTFS-RT ZTM Poznań.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styl.css?v=2166fc6815">
+<link rel="stylesheet" href="styl.css?v=eda3543e35">
 </head>
 <body>
 <header>
+  <p class="zrodlo drobny">dane z GTFS-RT ZTM Poznań</p>
   <h1>Korki i opóźnienia</h1>
-  <p class="podtytul">Gdzie i o której komunikacja miejska w Poznaniu jedzie wolniej niż zwykle, gdzie rozkład jest źle ustawiony i jak bardzo pojazdy od niego odstają — dni robocze, pomiar z GTFS-RT ZTM Poznań.</p>
+  <p class="podtytul">Gdzie komunikacja miejska w Poznaniu spóźnia się? Gdzie rozkład jest źle ustawiony?</p>
 </header>
 
 <section class="sterowanie" aria-label="Filtry">
   <fieldset id="okres">
     <legend>Okres</legend>
   </fieldset>
-  <label class="suwak">
-    <span>Godzina <output id="godz-etykieta">15:00–15:59</output></span>
+  <div class="suwak">
+    <label for="godz">Godzina <output id="godz-etykieta">15:00–15:59</output></label>
     <input id="godz" type="range" min="4" max="23" step="1" value="15">
-  </label>
+    <label class="doba"><input id="godz-doba" type="checkbox"> cała doba</label>
+  </div>
   <fieldset>
     <legend>Pojazdy</legend>
     <label><input type="radio" name="typ" value="wszystkie" checked> wszystkie</label>
@@ -29,10 +31,22 @@
     <label><input type="radio" name="typ" value="3"> autobusy</label>
   </fieldset>
   <fieldset>
-    <legend>Miara</legend>
-    <label><input type="radio" name="tryb" value="korki" checked> korki (wobec typowej doby odcinka)
+    <legend>Miara
+      <span class="info">
+        <button type="button" class="info-ikona" aria-label="Czym różnią się miary" aria-describedby="miara-info">i</button>
+        <span id="miara-info" role="tooltip" class="info-dymek">Różnica:
+          <ul>
+            <li><b>korki</b> opisują odchylenie w danej godzinie od średniej z całej doby</li>
+            <li><b>rozkład</b> opisuje odchylenie względem czasu przejazdu dla danego odcinka (nie opóźnienie)</li>
+            <li><b>opóźnienie</b> opisuje skumulowaną miarę względem planowanej godziny przyjazdu</li>
+            <li><b>punktualność</b> mierzy procentowo, biorąc też pod uwagę przyjazdy przed czasem jako niepunktualne</li>
+          </ul>
+        </span>
+      </span>
+    </legend>
+    <label id="korki-etyk"><input type="radio" name="tryb" value="korki" checked> korki (vs średnia dobowa)
       <select id="korki-jedn" aria-label="Jednostka korków"><option value="iloraz">× doby</option><option value="roznica">sekundy</option></select></label>
-    <label><input type="radio" name="tryb" value="rozklad"> rozkład (wobec czasu rozkładowego)</label>
+    <label><input type="radio" name="tryb" value="rozklad"> rozkład</label>
     <label><input type="radio" name="tryb" value="opoznienie"> opóźnienie</label>
     <label><input type="radio" name="tryb" value="punktualnosc"> punktualność</label>
   </fieldset>
@@ -114,13 +128,13 @@
 
 <footer>
   <p id="meta" class="drobny"></p>
-  <p class="drobny"><a href="pomiar.html">Notatnik pomiaru terenowego</a> · <a href="https://github.com/JedrzejF/ztm-poznan-web/blob/main/POMIAR.md">instrukcja</a></p>
+  <p class="drobny">Autor: Jędrzej Furmann. Obróbka danych i generowanie witryny przy pomocy modelu Claude Opus 5.5.</p>
   <p class="drobny"><b>Korek:</b> mediana zmierzonego czasu przejazdu w wybranej godzinie wobec mediany całodobowej tego samego odcinka i kierunku; czas odcinka obejmuje postój na przystanku początkowym, więc na przystankach regulacyjnych wydłużenie może być postojem wyrównawczym. <b>Opóźnienie i punktualność:</b> przy przyjeździe na przystanek końcowy odcinka, wobec rozkładu; godzina = godzina planowego przyjazdu. Pierwszego i ostatniego przystanku kursu nie da się zmierzyć (przyjazd na przystanek to moment, w którym feed przełącza się na następny). Komórki z mniej niż <span id="min-n">10</span> przejazdami pominięte. Źródło: ZTM Poznań (GTFS, GTFS-RT), pomiar własny. Podkład: © Esri, OpenStreetMap.</p>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-polylineoffset@1.1.1/leaflet.polylineoffset.js"></script>
-<script src="logika.js?v=e421c021c7"></script>
-<script src="mapa.js?v=58f7781355"></script>
+<script src="logika.js?v=1543b8eb33"></script>
+<script src="mapa.js?v=728845bb0b"></script>
 </body>
 </html>

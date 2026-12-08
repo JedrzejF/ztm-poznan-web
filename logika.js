@@ -99,7 +99,25 @@
     return t < 0 ? mieszaj(P.srodek, P.szybciej, -t) : mieszaj(P.srodek, P.wolniej, t);
   }
 
+  /* "Cala doba" zamiast godziny (stan strony godz = DOBA):
+       - opoznienie, punktualnosc: pole "od" odcinka (web/opoznienia.py,
+         agregat_odcinki_doba - mediana ze wszystkich przyjazdow);
+       - rozklad: para przystankow z rankingu kalibracji (wszystkie godziny
+         i linie razem, kalibracja.ranking_par), dolaczona do odcinka jako
+         "rd" (dolaczPary) - komorka [para];
+       - korki: brak - korek to godzina wobec calej doby. */
+  var DOBA = "doba";
+  function dolaczPary(odcinki, pary) {
+    var idx = {};
+    (pary || []).forEach(function (p) { idx[p.a + "|" + p.b + "|" + p.t] = p; });
+    odcinki.forEach(function (o) { o.rd = idx[o.a + "|" + o.b + "|" + o.t] || null; });
+  }
+
   function komorka(odc, godz, tryb) {
+    if (godz === DOBA) {
+      var zd = TRYBY[tryb].zrodlo;
+      return zd === "o" ? odc.od || null : zd === "r" && odc.rd ? [odc.rd] : null;
+    }
     var zr = odc[TRYBY[tryb].zrodlo];
     var k = tryb === "rozklad" ? pasmoGodziny(godz) : godz;
     return (zr && zr[String(k)]) || null;
@@ -110,7 +128,7 @@
     var c = komorka(odc, godz, tryb);
     if (!c) return null;
     if (tryb === "roznica") return c[1] - odc.d[1];
-    if (tryb === "rozklad") return c[0][2];
+    if (tryb === "rozklad") return godz === DOBA ? c[0].d : c[0][2];
     return c[TRYBY[tryb].indeks];
   }
 
@@ -183,6 +201,7 @@
   }
   function fmtProc(p) { return Math.round(100 * p) + "%"; }
   function fmtGodz(h) {
+    if (h === DOBA) return "cała doba";
     return String(h).padStart(2, "0") + ":00–" + String(h).padStart(2, "0") + ":59";
   }
   function fmtPrzedzial(lo, hi) {
@@ -258,9 +277,31 @@
     return x[0] + "–" + (x[1] + 1);
   }
   function godzinyGodz(h) { return h + "–" + (h + 1); }
+  function wGodz(h) { return h === DOBA ? "w ciągu całej doby" : "w godz. " + godzinyGodz(h); }
+  /* Rozklad, cala doba: para z rankingu kalibracji (wszystkie linie razem). */
+  function wniosekRozkladuDoby(odc) {
+    var x = odc.rd;
+    if (!x) return "Za mało przejazdów, żeby ocenić rozkład na tym odcinku.";
+    if (wGranicachZaokraglenia(x.d)) {
+      return "W ciągu całej doby (wszystkie linie razem) odcinek mieści się w rozkładzie: różnica " +
+        fmtRoznica(x.d) + " nie przekracza dokładności rozkładu (pełne minuty).";
+    }
+    return "W ciągu całej doby (wszystkie linie razem) rozkład daje na tym odcinku za " +
+      (x.d > 0 ? "mało" : "dużo") + " czasu: przejazd trwa zwykle " + sek(x.o) +
+      ", rozkład przewiduje " + sek(x.s) + "." + (x.i ? "" : " Różnica nieistotna statystycznie.");
+  }
+  function opisRozkladuDoby(odc) {
+    var x = odc.rd;
+    if (!x) return "\ncała doba: za mało przejazdów";
+    return "\ncała doba, wszystkie linie razem, dni robocze\nzmierzona mediana " + Math.round(x.o) +
+      " s, rozkładowa " + Math.round(x.s) + " s\nróżnica " + fmtRoznica(x.d) + " ± " + Math.round(x.se) +
+      " s, " + (x.i ? "istotna" : "nieistotna") + "\nw rozkładzie zmieściło się " + Math.round(x.pct) +
+      "% przejazdów (" + x.n + ")\n" + kierunekRozkladu(x.d);
+  }
   function sek(s) { return Math.abs(Math.round(s)) + " s"; }
 
   function wniosek(odc, godz, przystanki, tryb, fragmenty) {
+    if (tryb === "rozklad" && godz === DOBA) return wniosekRozkladuDoby(odc);
     if (tryb === "rozklad") {
       var p = pasmoGodziny(godz), c = komorka(odc, godz, "rozklad");
       if (p < 0) return "O tej godzinie rozkład nie jest oceniany (pasma dnia " +
@@ -288,12 +329,12 @@
       return t;
     }
     var k = komorka(odc, godz, tryb || "iloraz");
-    if (!k) return "Za mało przejazdów w godz. " + godzinyGodz(godz) + ".";
+    if (!k) return "Za mało przejazdów " + wGodz(godz) + ".";
     if (TRYBY[tryb || "iloraz"].zrodlo === "o") {
       var m = k[1], stan = Math.round(m) === 0 ? "przyjeżdżają zwykle o czasie"
         : m > 0 ? "są zwykle spóźnione o " + fmtOpozn(m).slice(1)
         : "przyjeżdżają zwykle " + fmtOpozn(m).slice(1) + " przed czasem";
-      return "Pojazdy planowo na " + (przystanki[odc.b] || odc.b) + " w godz. " + godzinyGodz(godz) +
+      return "Pojazdy planowo na " + (przystanki[odc.b] || odc.b) + " " + wGodz(godz) +
         " " + stan + "; punktualnie " + fmtProc(k[2]) + " z " + k[0] + " przyjazdów.";
     }
     var r = k[2], ile = r >= 2 ? liczba(r, 1) + " raza dłużej" : r >= 1.05 ? "o " + Math.round(100 * (r - 1)) + "% dłużej"
@@ -321,6 +362,11 @@
      po kliknieciu, takze na telefonie, gdzie tooltip sie nie otwiera. */
   function opisKrotki(odc, godz, przystanki, tryb, fragmenty) {
     var glowa = nazwa(odc, przystanki) + " (" + (TYPY[odc.t] || "typ " + odc.t) + ")";
+    if (tryb === "rozklad" && godz === DOBA) {
+      return glowa + (odc.rd ? "\ncała doba, wszystkie linie: " + fmtRoznica(odc.rd.d) + ", " +
+        (wGranicachZaokraglenia(odc.rd.d) ? "w granicach ±" + ROZKLAD.prog + " s" : kierunekRozkladu(odc.rd.d))
+        : "\ncała doba: za mało przejazdów");
+    }
     if (tryb === "rozklad") {
       var p = pasmoGodziny(godz), c = komorka(odc, godz, "rozklad");
       if (p < 0) return glowa + "\npoza pasmami dnia";
@@ -343,12 +389,13 @@
 
   function opis(odc, godz, przystanki, tryb, fragmenty) {
     var glowa = nazwa(odc, przystanki) + " (" + (TYPY[odc.t] || "typ " + odc.t) + ")";
-    if (tryb === "rozklad") return glowa + opisRozkladu(odc, godz, przystanki, fragmenty);
+    if (tryb === "rozklad") return glowa + (godz === DOBA ? opisRozkladuDoby(odc)
+                                                          : opisRozkladu(odc, godz, przystanki, fragmenty));
     var c = komorka(odc, godz, tryb || "iloraz");
     if (!c) return glowa + "\n" + fmtGodz(godz) + ": za mało przejazdów";
     if (TRYBY[tryb || "iloraz"].zrodlo === "o") {
-      return glowa + "\nprzyjazd na " + (przystanki[odc.b] || odc.b) + ", planowo " +
-        fmtGodz(godz) + ":\nmediana opóźnienia " + fmtOpozn(c[1]) +
+      return glowa + "\nprzyjazd na " + (przystanki[odc.b] || odc.b) + ", " +
+        (godz === DOBA ? "cała doba" : "planowo " + fmtGodz(godz)) + ":\nmediana opóźnienia " + fmtOpozn(c[1]) +
         ", punktualnie " + fmtProc(c[2]) + "\nprzyjazdów: " + c[0];
     }
     return glowa + "\n" + fmtGodz(godz) + ": " + Math.round(c[1]) + " s (cała doba "
@@ -403,8 +450,13 @@
 
   /* Okresy mapy (data/okresy.json z web/publikuj.py). */
   function fmtData(d) { return d.slice(8, 10) + "." + d.slice(5, 7); }
+  /* Etykieta przelacznika: miesiac i rok; zakres dob - w podpowiedzi (opisOkresu). */
   function fmtOkres(o) {
-    return o.nazwa + " " + fmtData(o.od) + "–" + fmtData(o.do) + " (" + o.n_dob + " dób)";
+    return o.nazwa + " " + o.od.slice(0, 4);
+  }
+  function opisOkresu(o) {
+    return fmtData(o.od) + "–" + fmtData(o.do) + "." + o.od.slice(0, 4) + ", " + o.n_dob +
+      " dób roboczych — " + o.opis;
   }
   /* Okres z adresu (?okres=xi), jesli jest na liscie; inaczej domyslny. */
   function wybierzOkres(lista, zadany) {
@@ -429,7 +481,8 @@
     ustawRozklad: ustawRozklad, pasmoGodziny: pasmoGodziny,
     wGranicachZaokraglenia: wGranicachZaokraglenia, fragmentyOdcinka: fragmentyOdcinka,
     fmtPrzedzial: fmtPrzedzial, fmtPasmo: fmtPasmo, W_GRANICACH: W_GRANICACH,
-    fmtOkres: fmtOkres, wybierzOkres: wybierzOkres,
+    fmtOkres: fmtOkres, opisOkresu: opisOkresu, wybierzOkres: wybierzOkres,
+    DOBA: DOBA, dolaczPary: dolaczPary,
     pasujeTyp: pasujeTyp, ranking: ranking, rankingPar: rankingPar, skalaSchodow: skalaSchodow,
     nazwa: nazwa, opis: opis, opisKrotki: opisKrotki, wniosek: wniosek, podsumowaniePar: podsumowaniePar,
     filtrPunkt: filtrPunkt, etykietyPeronow: etykietyPeronow, fmtIloraz: fmtIloraz, fmtRoznica: fmtRoznica,

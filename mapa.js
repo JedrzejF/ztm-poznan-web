@@ -86,9 +86,10 @@
     });
     rysujObrysy(m);
     szczegoly();
-    var p = L_.pasmoGodziny(stan.godz);
+    var p = L_.pasmoGodziny(stan.godz), doba = stan.godz === L_.DOBA;
     document.getElementById("godz-etykieta").textContent = L_.fmtGodz(stan.godz) +
-      (stan.tryb === "rozklad" ? (p < 0 ? " (poza pasmami)" : " → pasmo " + L_.fmtPasmo(p)) : "");
+      (stan.tryb === "rozklad" ? (doba ? " (wszystkie linie razem)" : p < 0 ? " (poza pasmami)"
+                                 : " → pasmo " + L_.fmtPasmo(p)) : "");
     document.getElementById("tab-godz").textContent = stan.tryb === "rozklad" && p >= 0
       ? "pasmo " + L_.fmtPasmo(p) : L_.fmtGodz(stan.godz);
     legenda();
@@ -170,11 +171,14 @@
   function tabela() {
     var tb = document.getElementById("tab"), m = motyw();
     var zOpozn = L_.TRYBY[stan.tryb].zrodlo === "o", zRozkl = stan.tryb === "rozklad";
+    var rDoba = zRozkl && stan.godz === L_.DOBA;
     document.getElementById("tab-tytul").textContent = stan.tryb === "punktualnosc"
       ? "Odcinki z najniższą punktualnością" : zOpozn
       ? "Największe opóźnienia" : zRozkl ? "Odcinki najdalej od rozkładu"
       : "Najbardziej wydłużone odcinki";
-    document.getElementById("tab-glowa").innerHTML = zRozkl
+    document.getElementById("tab-glowa").innerHTML = rDoba
+      ? "<tr><th>Odcinek</th><th>Pojazd</th><th class='l'>Pomiar</th><th class='l'>Rozkład</th><th class='l'>Różnica ± błąd</th><th class='l'>W rozkładzie</th><th class='l'>Przejazdów</th></tr>"
+      : zRozkl
       ? "<tr><th>Odcinek</th><th>Pojazd</th><th>Linia</th><th class='l'>Pomiar</th><th class='l'>Rozkład</th><th class='l'>Efekt [95%]</th><th class='l'>Dób</th></tr>"
       : zOpozn
       ? "<tr><th>Odcinek (przyjazd na drugi przystanek)</th><th>Pojazd</th><th class='l'>Mediana opóźnienia</th><th class='l'>Punktualnie</th><th class='l'>Przyjazdów</th></tr>"
@@ -186,7 +190,11 @@
       var glowa = "<td><span class='kropka' style='background:" + L_.kolor(v, stan.tryb, m) +
                   "'></span>" + L_.nazwa(o, dane.przystanki) + "</td><td>" + L_.TYPY[o.t] + "</td>";
       var x = zRozkl ? c[0] : null;
-      tr.innerHTML = glowa + (zRozkl
+      tr.innerHTML = glowa + (rDoba
+        ? "<td class='l'>" + Math.round(x.o) + " s</td><td class='l'>" + Math.round(x.s) +
+          " s</td><td class='l'>" + L_.fmtRoznica(x.d) + " ± " + Math.round(x.se) +
+          "</td><td class='l'>" + Math.round(x.pct) + "%</td><td class='l'>" + x.n + "</td>"
+        : zRozkl
         ? "<td>" + x[0] + (c.length > 1 ? " <span class='drobny'>+" + (c.length - 1) + "</span>" : "") +
           "</td><td class='l'>" + Math.round(x[5]) + " s</td><td class='l'>" + Math.round(x[6]) +
           " s</td><td class='l'>" + L_.fmtRoznica(x[2]) + " <span class='drobny'>" +
@@ -470,6 +478,7 @@
     warstwy.forEach(function (w) { mapa.removeLayer(w.linia); });
     warstwy = [];
     L_.ustawRozklad(d.rozklad);
+    L_.dolaczPary(d.odcinki, d.kalibracja && d.kalibracja.pary);
     var radio = document.querySelector("input[name=tryb][value=rozklad]");
     radio.disabled = !d.rozklad;
     if (!d.rozklad && radio.checked) {
@@ -488,7 +497,7 @@
     stan.wybrany = klucz ? warstwy.find(function (w) { return kluczOdc(w.odc) === klucz; }) || null : null;
     if (!stan.wybrany) szczegoly();
     var dz = d.meta.doby, o = okresy.okresy.find(function (x) { return x.id === okres; });
-    document.getElementById("meta").textContent = "Okres: " + o.nazwa + " (" + o.opis + "), " +
+    document.getElementById("meta").textContent = "Okres: " + L_.fmtOkres(o) + " (" + o.opis + "), " +
       dz.length + " dób roboczych: " + dz[0] + " – " + dz[dz.length - 1] +
       " · " + d.odcinki.length + " odcinków · wygenerowano " + d.meta.wygenerowano.replace("T", " ");
     document.getElementById("min-n").textContent = d.meta.min_n;
@@ -528,7 +537,7 @@
       var et = document.createElement("label"), r = document.createElement("input");
       r.type = "radio"; r.name = "okres"; r.value = o.id; r.checked = o.id === id;
       r.addEventListener("change", function () { zaladujOkres(o.id); });
-      et.title = o.opis;
+      et.title = L_.opisOkresu(o);
       et.appendChild(r);
       et.appendChild(document.createTextNode(" " + L_.fmtOkres(o)));
       pole.appendChild(et);
@@ -537,8 +546,38 @@
     zaladujOkres(id);
   }
 
-  document.getElementById("godz").addEventListener("input", function (e) {
-    stan.godz = Number(e.target.value); odswiez();
+  /* Godzina albo cala doba. Korki to godzina wobec calej doby - dla calej
+     doby nie maja sensu, wiec sa wtedy wylaczone (zaznaczone - przejscie na
+     rozklad, powrot po odznaczeniu). */
+  var korkiPrzedDoba = false;
+  function ustawGodz() {
+    var doba = document.getElementById("godz-doba").checked, suwak = document.getElementById("godz");
+    suwak.disabled = doba;
+    stan.godz = doba ? L_.DOBA : Number(suwak.value);
+    var korki = document.querySelector("input[name=tryb][value=korki]");
+    korki.disabled = doba;
+    document.getElementById("korki-jedn").disabled = doba;
+    document.getElementById("korki-etyk").title = doba
+      ? "Korki porównują godzinę z całą dobą — wybierz godzinę" : "";
+    if (doba && korki.checked) {
+      korkiPrzedDoba = true;
+      document.querySelector("input[name=tryb][value=rozklad]").checked = true;
+    } else if (!doba && korkiPrzedDoba) {
+      korkiPrzedDoba = false;
+      if (document.querySelector("input[name=tryb][value=rozklad]").checked) korki.checked = true;
+    }
+    ustawTryb();
+  }
+  document.getElementById("godz").addEventListener("input", ustawGodz);
+  document.getElementById("godz-doba").addEventListener("change", ustawGodz);
+  // dymek "Miara" na dotyk: klik przelacza, klik poza nim zamyka
+  var info = document.querySelector(".info");
+  info.querySelector("button").addEventListener("click", function (e) {
+    e.stopPropagation(); info.classList.toggle("otwarte");
+  });
+  document.addEventListener("click", function () { info.classList.remove("otwarte"); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { info.classList.remove("otwarte"); info.querySelector("button").blur(); }
   });
   document.querySelectorAll("input[name=typ]").forEach(function (r) {
     r.addEventListener("change", function (e) { stan.typ = e.target.value; odswiez(); });
@@ -550,7 +589,7 @@
     if (dane) odswiez();
   }
   document.querySelectorAll("input[name=tryb]").forEach(function (r) {
-    r.addEventListener("change", ustawTryb);
+    r.addEventListener("change", function () { korkiPrzedDoba = false; ustawTryb(); });
   });
   document.getElementById("korki-jedn").addEventListener("change", function () {
     document.querySelector("input[name=tryb][value=korki]").checked = true; ustawTryb();

@@ -36,7 +36,14 @@ body {
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 header, .sterowanie, .legenda, main, .tabela, footer { max-width: 1200px; margin: 0 auto; }
+header { position: relative; }
 h1 { font-size: 24px; margin: 20px 0 4px; }
+/* zrodlo danych - drobnym drukiem w prawym gornym rogu */
+.zrodlo { position: absolute; top: 8px; right: 0; margin: 0; font-size: 12px; }
+@media (max-width: 760px) {
+  .zrodlo { position: static; margin: 10px 0 0; text-align: right; }
+  h1 { margin-top: 2px; }
+}
 h2 { font-size: 16px; margin: 0 0 8px; }
 .podtytul, .drobny { color: var(--tekst-2); margin: 0 0 12px; }
 .drobny { font-size: 13px; }
@@ -46,7 +53,33 @@ h2 { font-size: 16px; margin: 0 0 8px; }
   padding: 12px 0; border-top: 1px solid var(--linia);
 }
 .suwak { display: flex; flex-direction: column; gap: 4px; min-width: 260px; flex: 1 1 260px; }
-.suwak input { width: 100%; accent-color: var(--akcent); }
+.suwak input[type=range] { width: 100%; accent-color: var(--akcent); }
+.suwak input[type=range]:disabled { opacity: 0.4; }
+.suwak .doba { font-size: 14px; }
+.suwak .doba input { accent-color: var(--akcent); }
+label:has(> input:disabled) { color: var(--tekst-2); opacity: 0.6; }
+
+/* ikonka informacji przy "Miara": dymek na najechanie, fokus i dotyk */
+.info { position: relative; display: inline-block; margin-left: 4px; }
+.info-ikona {
+  width: 16px; height: 16px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--tekst-2); background: transparent; color: var(--tekst-2);
+  font: italic 600 11px/14px Georgia, serif; text-align: center; cursor: help; vertical-align: 1px; }
+.info-ikona:hover, .info-ikona:focus-visible { border-color: var(--akcent); color: var(--akcent); }
+.info-dymek {
+  display: none; position: absolute; z-index: 2000; left: -8px; top: calc(100% + 6px);
+  width: min(380px, calc(100vw - 32px)); padding: 10px 12px; border-radius: 8px;
+  background: var(--tlo); color: var(--tekst); border: 1px solid var(--linia);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); font-size: 13px; line-height: 1.45; }
+.info-dymek ul { margin: 4px 0 0; padding-left: 18px; }
+.info-dymek li { margin: 2px 0; }
+.info:hover .info-dymek, .info-ikona:focus + .info-dymek, .info.otwarte .info-dymek { display: block; }
+@media (max-width: 760px) {
+  /* dymek od lewej krawedzi pola "Miara", na szerokosc ekranu */
+  .sterowanie fieldset { position: relative; }
+  .info { position: static; }
+  .info-dymek { left: 0; width: calc(100vw - 32px); }
+}
 output { font-variant-numeric: tabular-nums; font-weight: 600; margin-left: 6px; }
 fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 12px; flex-wrap: wrap; }
 legend { color: var(--tekst-2); font-size: 13px; padding: 0; margin-bottom: 4px; width: 100%; }
