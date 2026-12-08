@@ -12,9 +12,10 @@
 
   // Miary mapy. zrodlo: "h" - czas przejazdu odcinka (wg godziny przejazdu),
   // "o" - opoznienie przy przyjezdzie na koniec odcinka (wg godziny PLANOWEJ),
-  // "r" - efekt odchylenia od rozkladu (H3: linia x odcinek x pasmo, D-056);
-  //       komorka to lista linii [linia, n_dob, efekt, lo, hi, S, C],
-  //       najdalej od zera pierwsza - wg niej kolor.
+  // "r" - odchylenie od rozkladu na odcinku, wszystkie linie razem, w pasmie
+  //       dnia (08.12; web/publikuj.komorki_rozkladu = kalibracja.ranking_par);
+  //       komorka [n, rozklad_s, pomiar_s, odchylenie_s, blad_s, percentyl,
+  //       istotne 0/1], odchylenie = pomiar - rozklad (mediana).
   // Nasycenie koloru:
   //   iloraz      - symetrycznie w logarytmie: x1,5 i /1,5 to ta sama odleglosc
   //   roznica     - +-60 s liniowo
@@ -29,7 +30,7 @@
     roznica: { zrodlo: "h", indeks: 1 },
     opoznienie: { zrodlo: "o", indeks: 1 },
     punktualnosc: { zrodlo: "o", indeks: 2 },
-    rozklad: { zrodlo: "r", indeks: 2 }
+    rozklad: { zrodlo: "r", indeks: 3 }
   };
   var NASYCENIE = { iloraz: Math.log2(1.5), roznica: 60, przed: 60, po: 180, punkt: 0.5,
                     rozklad: 120 };
@@ -102,21 +103,15 @@
   /* "Cala doba" zamiast godziny (stan strony godz = DOBA):
        - opoznienie, punktualnosc: pole "od" odcinka (web/opoznienia.py,
          agregat_odcinki_doba - mediana ze wszystkich przyjazdow);
-       - rozklad: para przystankow z rankingu kalibracji (wszystkie godziny
-         i linie razem, kalibracja.ranking_par), dolaczona do odcinka jako
-         "rd" (dolaczPary) - komorka [para];
+       - rozklad: pole "rd" (komorki_rozkladu dla calej doby - ta sama liczba
+         co w rankingu par);
        - korki: brak - korek to godzina wobec calej doby. */
   var DOBA = "doba";
-  function dolaczPary(odcinki, pary) {
-    var idx = {};
-    (pary || []).forEach(function (p) { idx[p.a + "|" + p.b + "|" + p.t] = p; });
-    odcinki.forEach(function (o) { o.rd = idx[o.a + "|" + o.b + "|" + o.t] || null; });
-  }
 
   function komorka(odc, godz, tryb) {
     if (godz === DOBA) {
       var zd = TRYBY[tryb].zrodlo;
-      return zd === "o" ? odc.od || null : zd === "r" && odc.rd ? [odc.rd] : null;
+      return zd === "o" ? odc.od || null : zd === "r" ? odc.rd || null : null;
     }
     var zr = odc[TRYBY[tryb].zrodlo];
     var k = tryb === "rozklad" ? pasmoGodziny(godz) : godz;
@@ -128,7 +123,6 @@
     var c = komorka(odc, godz, tryb);
     if (!c) return null;
     if (tryb === "roznica") return c[1] - odc.d[1];
-    if (tryb === "rozklad") return godz === DOBA ? c[0].d : c[0][2];
     return c[TRYBY[tryb].indeks];
   }
 
@@ -147,32 +141,6 @@
       .filter(function (o) { return pasujeTyp(o, typ) && wartosc(o, godz, tryb) !== null; })
       .sort(function (a, b) { return znak * (miara(a) - miara(b)); })
       .slice(0, ile || 15);
-  }
-
-  /* Linie odcinka w trybie "rozklad" (r = pole "r": pasmo -> [[linia, n_dob,
-     efekt, ...], ...]) w kolejnosci dla wykresu w panelu: najpierw ocenione
-     w najwiekszej liczbie pasm, potem wiecej dob, potem dalej od zera.
-     08.12: przy "calej dobie" wykres bral najgorsza linie pierwszego pasma -
-     np. linie 12 ocenianej tylko w 05-06 na odcinku z 3 tys. przejazdow. */
-  function linieOdcinka(r) {
-    var s = {};
-    Object.keys(r || {}).forEach(function (p) {
-      r[p].forEach(function (x) {
-        var a = s[x[0]] || (s[x[0]] = { linia: x[0], pasm: 0, dob: 0, maks: 0 });
-        a.pasm += 1; a.dob += x[1]; a.maks = Math.max(a.maks, Math.abs(x[2] || 0));
-      });
-    });
-    return Object.keys(s).map(function (k) { return s[k]; }).sort(function (a, b) {
-      return b.pasm - a.pasm || b.dob - a.dob || b.maks - a.maks ||
-        a.linia.localeCompare(b.linia, "pl", { numeric: true });
-    }).map(function (a) { return a.linia; });
-  }
-  /* Linia na wykresie: w pasmie biezacej godziny - linia najdalej od zera
-     (ta, wg ktorej odcinek ma kolor); poza pasmami i dla calej doby -
-     pierwsza z linieOdcinka. */
-  function liniaProfilu(r, pasmo) {
-    if (r && r[String(pasmo)]) return r[String(pasmo)][0][0];
-    return linieOdcinka(r)[0] || null;
   }
 
   /* Fragmenty potwierdzone w H3, ktore przechodza przez odcinek (a -> b jako
@@ -257,20 +225,16 @@
      efektem i przedzialem, pozostale linie, iloraz godzina/doba z mapy korkow
      i fragmenty potwierdzone w H3 przechodzace przez odcinek. */
   function opisRozkladu(odc, godz, przystanki, fragmenty) {
-    var p = pasmoGodziny(godz), c = komorka(odc, godz, "rozklad");
-    if (p < 0) return "\n" + fmtGodz(godz) + ": poza pasmami dnia (" + fmtPasmo(0).slice(0, 5) +
-                      "–" + fmtPasmo(ROZKLAD.pasma.length - 1).slice(-5) + ")";
-    var t = "\npasmo " + fmtPasmo(p) + ", dni robocze";
-    if (!c) return t + "\nza mało dób z przejazdami";
-    var x = c[0];
-    t += "\nlinia " + x[0] + ": zmierzona mediana " + Math.round(x[5]) + " s, rozkładowa " +
-         Math.round(x[6]) + " s\nefekt " + fmtRoznica(x[2]) + " " + fmtPrzedzial(x[3], x[4]) +
-         ", " + x[1] + " dób\n" + kierunekRozkladu(x[2]);
-    if (c.length > 1) {
-      t += "\ninne linie: " + c.slice(1, 6).map(function (y) {
-        return y[0] + " " + fmtRoznica(y[2]);
-      }).join(", ") + (c.length > 6 ? " …" : "");
-    }
+    var p = pasmoGodziny(godz), doba = godz === DOBA, c = komorka(odc, godz, "rozklad");
+    if (!doba && p < 0) return "\n" + fmtGodz(godz) + ": poza pasmami dnia (" + fmtPasmo(0).slice(0, 5) +
+                               "–" + fmtPasmo(ROZKLAD.pasma.length - 1).slice(-5) + ")";
+    var t = "\n" + (doba ? "cała doba" : "pasmo " + fmtPasmo(p)) + ", wszystkie linie razem, dni robocze";
+    if (!c) return t + "\nza mało przejazdów";
+    t += "\nzmierzona mediana " + Math.round(c[2]) + " s, rozkładowa " + Math.round(c[1]) +
+         " s\nróżnica " + fmtRoznica(c[3]) + " ± " + Math.round(c[4]) + " s, " +
+         (c[6] ? "istotna" : "nieistotna") + "\nw rozkładzie zmieściło się " + Math.round(c[5]) +
+         "% przejazdów (" + c[0] + ")\n" + kierunekRozkladu(c[3]);
+    if (doba) return t;
     var h = odc.h && odc.h[String(godz)];
     if (h) t += "\n" + fmtGodz(godz) + " wobec doby odcinka: " + fmtIloraz(h[2]);
     // fragment wybrany na IX (przedzial z IX), potwierdzony na XI: na mapie
@@ -304,43 +268,24 @@
   }
   function godzinyGodz(h) { return h + "–" + (h + 1); }
   function wGodz(h) { return h === DOBA ? "w ciągu całej doby" : "w godz. " + godzinyGodz(h); }
-  /* Rozklad, cala doba: para z rankingu kalibracji (wszystkie linie razem). */
-  function wniosekRozkladuDoby(odc) {
-    var x = odc.rd;
-    if (!x) return "Za mało przejazdów, żeby ocenić rozkład na tym odcinku.";
-    if (wGranicachZaokraglenia(x.d)) {
-      return "W ciągu całej doby (wszystkie linie razem) odcinek mieści się w rozkładzie: różnica " +
-        fmtRoznica(x.d) + " nie przekracza dokładności rozkładu (pełne minuty).";
-    }
-    return "W ciągu całej doby (wszystkie linie razem) rozkład daje na tym odcinku za " +
-      (x.d > 0 ? "mało" : "dużo") + " czasu: przejazd trwa zwykle " + sek(x.o) +
-      ", rozkład przewiduje " + sek(x.s) + "." + (x.i ? "" : " Różnica nieistotna statystycznie.");
-  }
-  function opisRozkladuDoby(odc) {
-    var x = odc.rd;
-    if (!x) return "\ncała doba: za mało przejazdów";
-    return "\ncała doba, wszystkie linie razem, dni robocze\nzmierzona mediana " + Math.round(x.o) +
-      " s, rozkładowa " + Math.round(x.s) + " s\nróżnica " + fmtRoznica(x.d) + " ± " + Math.round(x.se) +
-      " s, " + (x.i ? "istotna" : "nieistotna") + "\nw rozkładzie zmieściło się " + Math.round(x.pct) +
-      "% przejazdów (" + x.n + ")\n" + kierunekRozkladu(x.d);
-  }
   function sek(s) { return Math.abs(Math.round(s)) + " s"; }
 
   function wniosek(odc, godz, przystanki, tryb, fragmenty) {
-    if (tryb === "rozklad" && godz === DOBA) return wniosekRozkladuDoby(odc);
     if (tryb === "rozklad") {
-      var p = pasmoGodziny(godz), c = komorka(odc, godz, "rozklad");
-      if (p < 0) return "O tej godzinie rozkład nie jest oceniany (pasma dnia " +
+      var p = pasmoGodziny(godz), doba = godz === DOBA, c = komorka(odc, godz, "rozklad");
+      if (!doba && p < 0) return "O tej godzinie rozkład nie jest oceniany (pasma dnia " +
         ROZKLAD.pasma[0][0] + "–" + (ROZKLAD.pasma[ROZKLAD.pasma.length - 1][1] + 1) + ").";
-      if (!c) return "Za mało dni z przejazdami, żeby ocenić rozkład w godz. " + godzinyPasma(p) + ".";
-      var x = c[0], g = " w godz. " + godzinyPasma(p), t;
-      if (!wGranicachZaokraglenia(x[2])) {
-        t = "Rozkład daje linii " + x[0] + g + " za " + (x[2] > 0 ? "mało" : "dużo") +
-          " czasu: przejazd trwa zwykle " + sek(x[5]) + ", rozkład przewiduje " + sek(x[6]) + ".";
+      var g = doba ? "w ciągu całej doby" : "w godz. " + godzinyPasma(p), t;
+      if (!c) return "Za mało przejazdów, żeby ocenić rozkład " + g + ".";
+      if (!wGranicachZaokraglenia(c[3])) {
+        t = "Rozkład daje na tym odcinku " + g + " za " + (c[3] > 0 ? "mało" : "dużo") +
+          " czasu (wszystkie linie razem): przejazd trwa zwykle " + sek(c[2]) + ", rozkład przewiduje " +
+          sek(c[1]) + "." + (c[6] ? "" : " Różnica nieistotna statystycznie.");
       } else {
-        t = "Linia " + x[0] + g + " mieści się w rozkładzie: różnica " + fmtRoznica(x[2]) +
-          " nie przekracza dokładności rozkładu (pełne minuty).";
+        t = "Odcinek " + g + " mieści się w rozkładzie (wszystkie linie razem): różnica " +
+          fmtRoznica(c[3]) + " nie przekracza dokładności rozkładu (pełne minuty).";
       }
+      if (doba) return t;
       var fr = fragmentyOdcinka(fragmenty, odc, p).slice().sort(function (a, b) {
         return Math.abs(b.e) - Math.abs(a.e);
       });
@@ -388,19 +333,14 @@
      po kliknieciu, takze na telefonie, gdzie tooltip sie nie otwiera. */
   function opisKrotki(odc, godz, przystanki, tryb, fragmenty) {
     var glowa = nazwa(odc, przystanki) + " (" + (TYPY[odc.t] || "typ " + odc.t) + ")";
-    if (tryb === "rozklad" && godz === DOBA) {
-      return glowa + (odc.rd ? "\ncała doba, wszystkie linie: " + fmtRoznica(odc.rd.d) + ", " +
-        (wGranicachZaokraglenia(odc.rd.d) ? "w granicach ±" + ROZKLAD.prog + " s" : kierunekRozkladu(odc.rd.d))
-        : "\ncała doba: za mało przejazdów");
-    }
     if (tryb === "rozklad") {
-      var p = pasmoGodziny(godz), c = komorka(odc, godz, "rozklad");
-      if (p < 0) return glowa + "\npoza pasmami dnia";
-      if (!c) return glowa + "\nza mało dób z przejazdami";
-      var fr = fragmentyOdcinka(fragmenty, odc, p).length;
-      return glowa + "\nlinia " + c[0][0] + ": " + fmtRoznica(c[0][2]) + ", " +
-        (wGranicachZaokraglenia(c[0][2]) ? "w granicach ±" + ROZKLAD.prog + " s" : kierunekRozkladu(c[0][2])) +
-        (c.length > 1 ? "\n+ " + (c.length - 1) + (c.length > 2 ? " inne linie" : " inna linia") : "") +
+      var p = pasmoGodziny(godz), doba = godz === DOBA, c = komorka(odc, godz, "rozklad");
+      if (!doba && p < 0) return glowa + "\npoza pasmami dnia";
+      var kiedy = doba ? "cała doba" : "pasmo " + fmtPasmo(p);
+      if (!c) return glowa + "\n" + kiedy + ": za mało przejazdów";
+      var fr = doba ? 0 : fragmentyOdcinka(fragmenty, odc, p).length;
+      return glowa + "\n" + kiedy + ", wszystkie linie: " + fmtRoznica(c[3]) + ", " +
+        (wGranicachZaokraglenia(c[3]) ? "w granicach ±" + ROZKLAD.prog + " s" : kierunekRozkladu(c[3])) +
         (fr ? "\nw " + fr + (fr > 1 ? " fragmentach potwierdzonych" : " fragmencie potwierdzonym") +
               " w H3" : "");
     }
@@ -415,8 +355,7 @@
 
   function opis(odc, godz, przystanki, tryb, fragmenty) {
     var glowa = nazwa(odc, przystanki) + " (" + (TYPY[odc.t] || "typ " + odc.t) + ")";
-    if (tryb === "rozklad") return glowa + (godz === DOBA ? opisRozkladuDoby(odc)
-                                                          : opisRozkladu(odc, godz, przystanki, fragmenty));
+    if (tryb === "rozklad") return glowa + opisRozkladu(odc, godz, przystanki, fragmenty);
     var c = komorka(odc, godz, tryb || "iloraz");
     if (!c) return glowa + "\n" + fmtGodz(godz) + ": za mało przejazdów";
     if (TRYBY[tryb || "iloraz"].zrodlo === "o") {
@@ -508,7 +447,7 @@
     wGranicachZaokraglenia: wGranicachZaokraglenia, fragmentyOdcinka: fragmentyOdcinka,
     fmtPrzedzial: fmtPrzedzial, fmtPasmo: fmtPasmo, W_GRANICACH: W_GRANICACH,
     fmtOkres: fmtOkres, opisOkresu: opisOkresu, wybierzOkres: wybierzOkres,
-    DOBA: DOBA, dolaczPary: dolaczPary, linieOdcinka: linieOdcinka, liniaProfilu: liniaProfilu,
+    DOBA: DOBA, godzinyPasma: godzinyPasma,
     pasujeTyp: pasujeTyp, ranking: ranking, rankingPar: rankingPar, skalaSchodow: skalaSchodow,
     nazwa: nazwa, opis: opis, opisKrotki: opisKrotki, wniosek: wniosek, podsumowaniePar: podsumowaniePar,
     filtrPunkt: filtrPunkt, etykietyPeronow: etykietyPeronow, fmtIloraz: fmtIloraz, fmtRoznica: fmtRoznica,

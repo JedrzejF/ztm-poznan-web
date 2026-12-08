@@ -6,7 +6,7 @@
 <title>Korki i opóźnienia</title>
 <meta name="description" content="Gdzie komunikacja miejska w Poznaniu spóźnia się? Gdzie rozkład jest źle ustawiony? Pomiar z GTFS-RT ZTM Poznań.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styl.css?v=9316c6e3fc">
+<link rel="stylesheet" href="styl.css?v=eda3543e35">
 </head>
 <body>
 <header>
@@ -64,7 +64,6 @@
     <h2 id="panel-tytul">Kliknij odcinek na mapie albo wiersz tabeli</h2>
     <p id="panel-wniosek"></p>
     <details id="panel-wiecej"><summary>Liczby i przedziały</summary><p id="panel-szczegoly"></p></details>
-    <label id="profil-linia-etyk" class="drobny" hidden>Linia na wykresie <select id="profil-linia"></select></label>
     <svg id="profil" viewBox="0 0 320 160" role="img" aria-label="Profil dobowy odcinka"></svg>
     <p id="panel-opis" class="drobny"></p>
   </aside>
@@ -83,7 +82,7 @@
   <p id="k-wniosek" class="wniosek"></p>
   <details>
   <summary>Ranking par</summary>
-  <p class="drobny">Wszystkie godziny i linie razem (tryb „rozkład” na mapie: osobno linia i pasmo dnia). Różnica: mediana pomiar − rozkład; percentyl: ile przejazdów zmieściło się w rozkładzie; istotne: test znaków z korektą Benjaminiego-Hochberga. Odcinek od pętli może wypaść „za krótki” przez czekanie na odjazd.</p>
+  <p class="drobny">Wszystkie godziny i linie razem — to samo co tryb „rozkład” na mapie przy „całej dobie”. Różnica: mediana pomiar − rozkład; percentyl: ile przejazdów zmieściło się w rozkładzie; istotne: test znaków z korektą Benjaminiego-Hochberga. Odcinek od pętli może wypaść „za krótki” przez czekanie na odjazd.</p>
   <div class="filtry">
     <label>Rozkład <select id="k-kierunek"><option value="krotki">za krótki</option><option value="dlugi">za długi</option></select></label>
     <label>Pary <select id="k-istotne"><option value="1">tylko z istotnym odchyleniem</option><option value="0">wszystkie</option></select></label>
@@ -135,7 +134,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-polylineoffset@1.1.1/leaflet.polylineoffset.js"></script>
-<script src="logika.js?v=1d298edbda"></script>
-<script src="mapa.js?v=dcd4a11c6f"></script>
+<script src="logika.js?v=4fd8f0f50e"></script>
+<script src="mapa.js?v=f57656a2a2"></script>
 </body>
 </html>

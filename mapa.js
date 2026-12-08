@@ -2,8 +2,7 @@
 (function () {
   "use strict";
   var L_ = window.Logika;
-  // liniaProfilu: linia wybrana w panelu do wykresu trybu "rozklad" (null - domyslna)
-  var stan = { godz: 15, typ: "wszystkie", tryb: "iloraz", wybrany: null, liniaProfilu: null };
+  var stan = { godz: 15, typ: "wszystkie", tryb: "iloraz", wybrany: null };
   var dane, punkt, mapa, warstwy = [], podklad, obrysy, okresy, okres, zadanie = 0;
   var TYTUL_PANELU = document.getElementById("panel-tytul").textContent;
 
@@ -89,8 +88,7 @@
     szczegoly();
     var p = L_.pasmoGodziny(stan.godz), doba = stan.godz === L_.DOBA;
     document.getElementById("godz-etykieta").textContent = L_.fmtGodz(stan.godz) +
-      (stan.tryb === "rozklad" ? (doba ? " (wszystkie linie razem)" : p < 0 ? " (poza pasmami)"
-                                 : " → pasmo " + L_.fmtPasmo(p)) : "");
+      (stan.tryb === "rozklad" && !doba ? (p < 0 ? " (poza pasmami)" : " → pasmo " + L_.fmtPasmo(p)) : "");
     document.getElementById("tab-godz").textContent = stan.tryb === "rozklad" && p >= 0
       ? "pasmo " + L_.fmtPasmo(p) : L_.fmtGodz(stan.godz);
     legenda();
@@ -172,15 +170,12 @@
   function tabela() {
     var tb = document.getElementById("tab"), m = motyw();
     var zOpozn = L_.TRYBY[stan.tryb].zrodlo === "o", zRozkl = stan.tryb === "rozklad";
-    var rDoba = zRozkl && stan.godz === L_.DOBA;
     document.getElementById("tab-tytul").textContent = stan.tryb === "punktualnosc"
       ? "Odcinki z najniższą punktualnością" : zOpozn
       ? "Największe opóźnienia" : zRozkl ? "Odcinki najdalej od rozkładu"
       : "Najbardziej wydłużone odcinki";
-    document.getElementById("tab-glowa").innerHTML = rDoba
+    document.getElementById("tab-glowa").innerHTML = zRozkl
       ? "<tr><th>Odcinek</th><th>Pojazd</th><th class='l'>Pomiar</th><th class='l'>Rozkład</th><th class='l'>Różnica ± błąd</th><th class='l'>W rozkładzie</th><th class='l'>Przejazdów</th></tr>"
-      : zRozkl
-      ? "<tr><th>Odcinek</th><th>Pojazd</th><th>Linia</th><th class='l'>Pomiar</th><th class='l'>Rozkład</th><th class='l'>Efekt [95%]</th><th class='l'>Dób</th></tr>"
       : zOpozn
       ? "<tr><th>Odcinek (przyjazd na drugi przystanek)</th><th>Pojazd</th><th class='l'>Mediana opóźnienia</th><th class='l'>Punktualnie</th><th class='l'>Przyjazdów</th></tr>"
       : "<tr><th>Odcinek</th><th>Pojazd</th><th class='l'>W tej godzinie</th><th class='l'>Cała doba</th><th class='l'>Zmiana</th><th class='l'>Przejazdów</th></tr>";
@@ -190,16 +185,11 @@
       var v = L_.wartosc(o, stan.godz, stan.tryb);
       var glowa = "<td><span class='kropka' style='background:" + L_.kolor(v, stan.tryb, m) +
                   "'></span>" + L_.nazwa(o, dane.przystanki) + "</td><td>" + L_.TYPY[o.t] + "</td>";
-      var x = zRozkl ? c[0] : null;
-      tr.innerHTML = glowa + (rDoba
-        ? "<td class='l'>" + Math.round(x.o) + " s</td><td class='l'>" + Math.round(x.s) +
-          " s</td><td class='l'>" + L_.fmtRoznica(x.d) + " ± " + Math.round(x.se) +
-          "</td><td class='l'>" + Math.round(x.pct) + "%</td><td class='l'>" + x.n + "</td>"
-        : zRozkl
-        ? "<td>" + x[0] + (c.length > 1 ? " <span class='drobny'>+" + (c.length - 1) + "</span>" : "") +
-          "</td><td class='l'>" + Math.round(x[5]) + " s</td><td class='l'>" + Math.round(x[6]) +
-          " s</td><td class='l'>" + L_.fmtRoznica(x[2]) + " <span class='drobny'>" +
-          L_.fmtPrzedzial(x[3], x[4]) + "</span></td><td class='l'>" + x[1] + "</td>"
+      tr.innerHTML = glowa + (zRozkl
+        ? "<td class='l'>" + Math.round(c[2]) + " s</td><td class='l'>" + Math.round(c[1]) +
+          " s</td><td class='l'>" + L_.fmtRoznica(c[3]) + " ± " + Math.round(c[4]) +
+          (c[6] ? "" : " <span class='drobny' title='różnica nieistotna statystycznie'>n.i.</span>") +
+          "</td><td class='l'>" + Math.round(c[5]) + "%</td><td class='l'>" + c[0] + "</td>"
         : zOpozn
         ? "<td class='l'>" + L_.fmtOpozn(c[1]) + "</td><td class='l'>" + L_.fmtProc(c[2]) +
           "</td><td class='l'>" + c[0] + "</td>"
@@ -220,7 +210,6 @@
     var zOpozn = L_.TRYBY[stan.tryb].zrodlo === "o";
     var W = 320, H = 160, lewo = 34, dol = 18, gora = 8, szer = (W - lewo) / 24;
     var s = "", y;
-    document.getElementById("profil-linia-etyk").hidden = stan.tryb !== "rozklad";
     if (stan.tryb === "rozklad") { profilRozkladu(o, svg, m); return; }
     if (zOpozn) {
       // slupki od zera: opoznienie moze byc ujemne
@@ -274,42 +263,33 @@
       : "Mediana czasu przejazdu wg godziny; przerywana — cała doba (" + Math.round(o.d[1]) + " s).";
   }
 
-  /* Profil trybu "rozklad": efekt linii w kazdym pasmie z przedzialem 95%,
-     linie przerywane - granica zaokraglenia +-60 s. Linia: najdalej od zera
-     w pasmie biezacej godziny (albo pierwsza z danymi). */
+  /* Profil trybu "rozklad": odchylenie odcinka (wszystkie linie razem)
+     w kazdym pasmie dnia, kreska - orientacyjny przedzial 95% (+-1,96 bledu
+     standardowego); obrys - pasmo biezacej godziny. */
   function profilRozkladu(o, svg, m) {
     var r = o.r || {}, pasma = dane.rozklad ? dane.rozklad.pasma : [], prog = dane.rozklad ? dane.rozklad.prog_s : 60;
-    var p0 = L_.pasmoGodziny(stan.godz), linie = L_.linieOdcinka(r);
-    var linia = linie.indexOf(stan.liniaProfilu) >= 0 ? stan.liniaProfilu : L_.liniaProfilu(r, p0);
-    var wyb = document.getElementById("profil-linia");
-    wyb.innerHTML = linie.map(function (l) {
-      return "<option" + (l === linia ? " selected" : "") + ">" + l + "</option>";
-    }).join("");
-    document.getElementById("profil-linia-etyk").hidden = linie.length < 2;
+    var p0 = L_.pasmoGodziny(stan.godz);
     var W = 320, H = 160, lewo = 40, dol = 18, gora = 8, szer = (W - lewo) / Math.max(1, pasma.length);
-    var kom = pasma.map(function (_, i) {
-      return (r[String(i)] || []).filter(function (x) { return x[0] === linia; })[0] || null;
-    });
+    var kom = pasma.map(function (_, i) { return r[String(i)] || null; });
     var wart = [prog, -prog];
-    kom.forEach(function (x) { if (x) wart.push(x[3] === null ? x[2] : x[3], x[4] === null ? x[2] : x[4]); });
+    kom.forEach(function (c) { if (c) wart.push(c[3] - 1.96 * c[4], c[3] + 1.96 * c[4]); });
     var lo = Math.min.apply(null, wart) * 1.15, hi = Math.max.apply(null, wart) * 1.15;
     var y = function (v) { return gora + (H - dol - gora) * (hi - v) / (hi - lo); };
     var s = "";
-    kom.forEach(function (x, i) {
+    kom.forEach(function (c, i) {
       var cx = lewo + i * szer;
       s += "<text x='" + (cx + szer / 2) + "' y='" + (H - 4) + "' text-anchor='middle'>" +
            String(pasma[i][0]).padStart(2, "0") + "–" + String(pasma[i][1]).padStart(2, "0") + "</text>";
-      if (!x) return;
-      var y0 = y(0), y1 = y(x[2]), ston = L_.wGranicachZaokraglenia(x[2]);
+      if (!c) return;
+      var y0 = y(0), y1 = y(c[3]), ston = L_.wGranicachZaokraglenia(c[3]);
       s += "<rect x='" + (cx + 6) + "' y='" + Math.min(y0, y1) + "' width='" + (szer - 12) +
-           "' height='" + Math.max(1, Math.abs(y1 - y0)) + "' rx='2' fill='" + L_.kolor(x[2], "rozklad", m) +
+           "' height='" + Math.max(1, Math.abs(y1 - y0)) + "' rx='2' fill='" + L_.kolor(c[3], "rozklad", m) +
            "' opacity='" + (ston ? 0.55 : 1) + "'" + (i === p0 ? " stroke='currentColor' stroke-width='1.5'" : "") +
-           "><title>" + L_.fmtPasmo(i) + ": efekt " + L_.fmtRoznica(x[2]) + " " + L_.fmtPrzedzial(x[3], x[4]) +
-           ", pomiar " + Math.round(x[5]) + " s, rozkład " + Math.round(x[6]) + " s, " + x[1] + " dób</title></rect>";
-      if (x[3] !== null && x[4] !== null) {
-        s += "<line x1='" + (cx + szer / 2) + "' x2='" + (cx + szer / 2) + "' y1='" + y(x[3]) + "' y2='" + y(x[4]) +
-             "' stroke='currentColor' stroke-width='1.2'/>";
-      }
+           "><title>" + L_.fmtPasmo(i) + ": różnica " + L_.fmtRoznica(c[3]) + " ± " + Math.round(c[4]) +
+           " s, pomiar " + Math.round(c[2]) + " s, rozkład " + Math.round(c[1]) + " s, " + c[0] +
+           " przejazdów</title></rect>";
+      s += "<line x1='" + (cx + szer / 2) + "' x2='" + (cx + szer / 2) + "' y1='" + y(c[3] - 1.96 * c[4]) +
+           "' y2='" + y(c[3] + 1.96 * c[4]) + "' stroke='currentColor' stroke-width='1.2'/>";
     });
     [[0, "0", "0"], [prog, "+" + prog + " s", "4 3"], [-prog, "−" + prog + " s", "4 3"]].forEach(function (q) {
       s += "<line x1='" + lewo + "' x2='" + W + "' y1='" + y(q[0]) + "' y2='" + y(q[0]) +
@@ -319,13 +299,10 @@
     svg.style.color = getComputedStyle(document.body).color;
     svg.innerHTML = s;
     document.getElementById("panel-tytul").textContent = L_.nazwa(o, dane.przystanki) + " (" + L_.TYPY[o.t] + ")";
-    document.getElementById("panel-opis").textContent = linia === null
-      ? "Za mało dób z przejazdami w każdym paśmie."
-      : (stan.godz === L_.DOBA
-          ? "Wykres: tylko linia " + linia + " w pasmach dnia (puste pasmo — linia nieoceniona); " +
-            "liczby wyżej — wszystkie linie razem, cała doba. "
-          : "Wykres: linia " + linia + " w pasmach dnia (puste pasmo — linia nieoceniona). ") +
-        "Kreska — przedział 95%, przerywane — ±" + prog + " s.";
+    document.getElementById("panel-opis").textContent = kom.some(Boolean)
+      ? "Wszystkie linie razem w pasmach dnia: mediana pomiar − rozkład; kreska — orientacyjny " +
+        "przedział 95%, przerywane — ±" + prog + " s."
+      : "Za mało przejazdów w każdym paśmie.";
   }
 
   /* Panel: pelny opis wybranego odcinka (tooltip ma tylko jedna liczbe),
@@ -350,7 +327,6 @@
   }
 
   function wybierz(w) {
-    if (w !== stan.wybrany) stan.liniaProfilu = null;
     stan.wybrany = w;
     odswiez();
   }
@@ -489,7 +465,6 @@
     warstwy.forEach(function (w) { mapa.removeLayer(w.linia); });
     warstwy = [];
     L_.ustawRozklad(d.rozklad);
-    L_.dolaczPary(d.odcinki, d.kalibracja && d.kalibracja.pary);
     var radio = document.querySelector("input[name=tryb][value=rozklad]");
     radio.disabled = !d.rozklad;
     if (!d.rozklad && radio.checked) {
@@ -581,10 +556,6 @@
   }
   document.getElementById("godz").addEventListener("input", ustawGodz);
   document.getElementById("godz-doba").addEventListener("change", ustawGodz);
-  document.getElementById("profil-linia").addEventListener("change", function (e) {
-    stan.liniaProfilu = e.target.value;
-    if (stan.wybrany) profil(stan.wybrany.odc);
-  });
   // dymek "Miara" na dotyk: klik przelacza, klik poza nim zamyka
   var info = document.querySelector(".info");
   info.querySelector("button").addEventListener("click", function (e) {
