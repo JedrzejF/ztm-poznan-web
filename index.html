@@ -6,7 +6,7 @@
 <title>Korki i opóźnienia</title>
 <meta name="description" content="Gdzie komunikacja miejska w Poznaniu spóźnia się? Gdzie rozkład jest źle ustawiony? Pomiar z GTFS-RT ZTM Poznań.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styl.css?v=eda3543e35">
+<link rel="stylesheet" href="styl.css?v=9316c6e3fc">
 </head>
 <body>
 <header>
@@ -64,6 +64,7 @@
     <h2 id="panel-tytul">Kliknij odcinek na mapie albo wiersz tabeli</h2>
     <p id="panel-wniosek"></p>
     <details id="panel-wiecej"><summary>Liczby i przedziały</summary><p id="panel-szczegoly"></p></details>
+    <label id="profil-linia-etyk" class="drobny" hidden>Linia na wykresie <select id="profil-linia"></select></label>
     <svg id="profil" viewBox="0 0 320 160" role="img" aria-label="Profil dobowy odcinka"></svg>
     <p id="panel-opis" class="drobny"></p>
   </aside>
@@ -134,7 +135,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-polylineoffset@1.1.1/leaflet.polylineoffset.js"></script>
-<script src="logika.js?v=1543b8eb33"></script>
-<script src="mapa.js?v=728845bb0b"></script>
+<script src="logika.js?v=1d298edbda"></script>
+<script src="mapa.js?v=dcd4a11c6f"></script>
 </body>
 </html>

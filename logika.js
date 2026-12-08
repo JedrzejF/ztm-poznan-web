@@ -149,6 +149,32 @@
       .slice(0, ile || 15);
   }
 
+  /* Linie odcinka w trybie "rozklad" (r = pole "r": pasmo -> [[linia, n_dob,
+     efekt, ...], ...]) w kolejnosci dla wykresu w panelu: najpierw ocenione
+     w najwiekszej liczbie pasm, potem wiecej dob, potem dalej od zera.
+     08.12: przy "calej dobie" wykres bral najgorsza linie pierwszego pasma -
+     np. linie 12 ocenianej tylko w 05-06 na odcinku z 3 tys. przejazdow. */
+  function linieOdcinka(r) {
+    var s = {};
+    Object.keys(r || {}).forEach(function (p) {
+      r[p].forEach(function (x) {
+        var a = s[x[0]] || (s[x[0]] = { linia: x[0], pasm: 0, dob: 0, maks: 0 });
+        a.pasm += 1; a.dob += x[1]; a.maks = Math.max(a.maks, Math.abs(x[2] || 0));
+      });
+    });
+    return Object.keys(s).map(function (k) { return s[k]; }).sort(function (a, b) {
+      return b.pasm - a.pasm || b.dob - a.dob || b.maks - a.maks ||
+        a.linia.localeCompare(b.linia, "pl", { numeric: true });
+    }).map(function (a) { return a.linia; });
+  }
+  /* Linia na wykresie: w pasmie biezacej godziny - linia najdalej od zera
+     (ta, wg ktorej odcinek ma kolor); poza pasmami i dla calej doby -
+     pierwsza z linieOdcinka. */
+  function liniaProfilu(r, pasmo) {
+    if (r && r[String(pasmo)]) return r[String(pasmo)][0][0];
+    return linieOdcinka(r)[0] || null;
+  }
+
   /* Fragmenty potwierdzone w H3, ktore przechodza przez odcinek (a -> b jako
      kolejne przystanki fragmentu), w danym pasmie i typie pojazdu. */
   function fragmentyOdcinka(fragmenty, odc, pasmo) {
@@ -482,7 +508,7 @@
     wGranicachZaokraglenia: wGranicachZaokraglenia, fragmentyOdcinka: fragmentyOdcinka,
     fmtPrzedzial: fmtPrzedzial, fmtPasmo: fmtPasmo, W_GRANICACH: W_GRANICACH,
     fmtOkres: fmtOkres, opisOkresu: opisOkresu, wybierzOkres: wybierzOkres,
-    DOBA: DOBA, dolaczPary: dolaczPary,
+    DOBA: DOBA, dolaczPary: dolaczPary, linieOdcinka: linieOdcinka, liniaProfilu: liniaProfilu,
     pasujeTyp: pasujeTyp, ranking: ranking, rankingPar: rankingPar, skalaSchodow: skalaSchodow,
     nazwa: nazwa, opis: opis, opisKrotki: opisKrotki, wniosek: wniosek, podsumowaniePar: podsumowaniePar,
     filtrPunkt: filtrPunkt, etykietyPeronow: etykietyPeronow, fmtIloraz: fmtIloraz, fmtRoznica: fmtRoznica,

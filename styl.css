@@ -106,6 +106,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; al
 #panel-szczegoly { white-space: pre-line; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
 #panel-opis { margin: 6px 0 0; }
 #profil { width: 100%; height: auto; display: block; }
+#profil-linia-etyk { display: block; margin: 0 0 4px; }
+#profil-linia { font: inherit; color: var(--tekst); background: var(--tlo);
+  border: 1px solid var(--linia); border-radius: 6px; padding: 2px 6px; margin-left: 4px; }
 #profil text { fill: var(--tekst-2); font-size: 10.5px; }
 
 .tabela { margin-top: 24px; overflow-x: auto; }

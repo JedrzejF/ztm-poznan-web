@@ -2,7 +2,8 @@
 (function () {
   "use strict";
   var L_ = window.Logika;
-  var stan = { godz: 15, typ: "wszystkie", tryb: "iloraz", wybrany: null };
+  // liniaProfilu: linia wybrana w panelu do wykresu trybu "rozklad" (null - domyslna)
+  var stan = { godz: 15, typ: "wszystkie", tryb: "iloraz", wybrany: null, liniaProfilu: null };
   var dane, punkt, mapa, warstwy = [], podklad, obrysy, okresy, okres, zadanie = 0;
   var TYTUL_PANELU = document.getElementById("panel-tytul").textContent;
 
@@ -219,6 +220,7 @@
     var zOpozn = L_.TRYBY[stan.tryb].zrodlo === "o";
     var W = 320, H = 160, lewo = 34, dol = 18, gora = 8, szer = (W - lewo) / 24;
     var s = "", y;
+    document.getElementById("profil-linia-etyk").hidden = stan.tryb !== "rozklad";
     if (stan.tryb === "rozklad") { profilRozkladu(o, svg, m); return; }
     if (zOpozn) {
       // slupki od zera: opoznienie moze byc ujemne
@@ -277,9 +279,13 @@
      w pasmie biezacej godziny (albo pierwsza z danymi). */
   function profilRozkladu(o, svg, m) {
     var r = o.r || {}, pasma = dane.rozklad ? dane.rozklad.pasma : [], prog = dane.rozklad ? dane.rozklad.prog_s : 60;
-    var p0 = L_.pasmoGodziny(stan.godz), linia = null;
-    if (r[String(p0)]) linia = r[String(p0)][0][0];
-    else Object.keys(r).some(function (k) { linia = r[k][0][0]; return true; });
+    var p0 = L_.pasmoGodziny(stan.godz), linie = L_.linieOdcinka(r);
+    var linia = linie.indexOf(stan.liniaProfilu) >= 0 ? stan.liniaProfilu : L_.liniaProfilu(r, p0);
+    var wyb = document.getElementById("profil-linia");
+    wyb.innerHTML = linie.map(function (l) {
+      return "<option" + (l === linia ? " selected" : "") + ">" + l + "</option>";
+    }).join("");
+    document.getElementById("profil-linia-etyk").hidden = linie.length < 2;
     var W = 320, H = 160, lewo = 40, dol = 18, gora = 8, szer = (W - lewo) / Math.max(1, pasma.length);
     var kom = pasma.map(function (_, i) {
       return (r[String(i)] || []).filter(function (x) { return x[0] === linia; })[0] || null;
@@ -315,7 +321,11 @@
     document.getElementById("panel-tytul").textContent = L_.nazwa(o, dane.przystanki) + " (" + L_.TYPY[o.t] + ")";
     document.getElementById("panel-opis").textContent = linia === null
       ? "Za mało dób z przejazdami w każdym paśmie."
-      : "Linia " + linia + " w pasmach dnia; kreska — przedział 95%, przerywane — ±" + prog + " s.";
+      : (stan.godz === L_.DOBA
+          ? "Wykres: tylko linia " + linia + " w pasmach dnia (puste pasmo — linia nieoceniona); " +
+            "liczby wyżej — wszystkie linie razem, cała doba. "
+          : "Wykres: linia " + linia + " w pasmach dnia (puste pasmo — linia nieoceniona). ") +
+        "Kreska — przedział 95%, przerywane — ±" + prog + " s.";
   }
 
   /* Panel: pelny opis wybranego odcinka (tooltip ma tylko jedna liczbe),
@@ -340,6 +350,7 @@
   }
 
   function wybierz(w) {
+    if (w !== stan.wybrany) stan.liniaProfilu = null;
     stan.wybrany = w;
     odswiez();
   }
@@ -570,6 +581,10 @@
   }
   document.getElementById("godz").addEventListener("input", ustawGodz);
   document.getElementById("godz-doba").addEventListener("change", ustawGodz);
+  document.getElementById("profil-linia").addEventListener("change", function (e) {
+    stan.liniaProfilu = e.target.value;
+    if (stan.wybrany) profil(stan.wybrany.odc);
+  });
   // dymek "Miara" na dotyk: klik przelacza, klik poza nim zamyka
   var info = document.querySelector(".info");
   info.querySelector("button").addEventListener("click", function (e) {
